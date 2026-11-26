@@ -15,7 +15,7 @@ const BRACKETS_12C = [
 
 // Limites e comportamentos que variam entre os modelos (a clássica é o padrão):
 // maxLines = linhas de programa; maxFlows = fluxos CFj além do CFo; regCount = registradores (10 = R0-R9, 20 = + .0-.9);
-// kind = tipo de motor ('dec' = decimal das HP 10C a 12C; 'int' = inteiros de largura fixa da 16C);
+// kind = tipo de motor ('dec' = decimal das HP 10C a 12C; 'int' = inteiros de largura fixa da 16C; 'form' = formulário, sem teclado);
 // undo = teclas g ← (Backspace) e g Undo; clearPrgmKeepsPc = f CLEAR PRGM em RUN não leva à linha 00.
 const LIMITS_12C = { kind: 'dec', maxLines: 99, maxFlows: 20, regCount: 10, undo: false, clearPrgmKeepsPc: false };
 
@@ -119,4 +119,21 @@ registerProfile({
   themes: ['retro', 'moderno'],
   defaultTheme: 'retro',
   regCount: 32,
+});
+
+// Black-Scholes: não é uma HP. Perfil com formulário (bsform.js), sem teclado nem pilha.
+registerProfile({
+  id: 'bs',
+  name: 'Black-Scholes',
+  label: 'Black-Scholes (opções)',
+  title: ['B-S', 'Calc RPN'],
+  model: 'BS',
+  kind: 'form',
+  keys: [],
+  keyById: new Map(),
+  modes: ['rpn'],
+  indicators: [],
+  brackets: [],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
 });

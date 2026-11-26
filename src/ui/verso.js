@@ -68,7 +68,7 @@ export function mountVerso(ctx) {
   el.innerHTML =
     '<header class="verso-head"><span class="verso-title">Verso · guia rápido</span>' +
     '<button type="button" class="verso-close" aria-label="Voltar à frente da calculadora">✕</button></header>' +
-    '<p class="verso-hint">Os exemplos usam a pilha RPN: digite o número, ENTER, e depois a função (se a calculadora estiver em ALG, ela passa para RPN ao executar; os exemplos do grupo ALG ligam o ALG sozinhos). Toque em Executar para ver as teclas sendo apertadas.</p>' +
+    `<p class="verso-hint">${data.hint ?? 'Os exemplos usam a pilha RPN: digite o número, ENTER, e depois a função (se a calculadora estiver em ALG, ela passa para RPN ao executar; os exemplos do grupo ALG ligam o ALG sozinhos). Toque em Executar para ver as teclas sendo apertadas.'}</p>` +
     (data.sigma.length ? `<section class="v-sec sigma"><span class="v-tag sigma-tag" aria-hidden="true">Σ</span><div class="v-body"><h3>Estatística: onde ficam os totais</h3><div class="sigma-map">${sigma}</div></div></section>` : '') +
     secs;
   ctx.calc.append(el);

@@ -1,4 +1,4 @@
-# Calc RPN (Calc 12c) — estado do projeto (atualizado em 22/11/2026, escopo redefinido) — V3.0 publicada; V3.1 (HP-16C) etapa 4 feita em 26/11
+# Calc RPN (Calc 12c) — estado do projeto (atualizado em 22/11/2026, escopo redefinido) — V3.0 publicada; V3.1 (HP-16C) etapa 4 feita em 26/11; V3.2 (Black-Scholes) feita em 26/11
 
 ## O que é
 Calculadora financeira RPN inspirada na HP 12C, em HTML único, offline, instalável (PWA).
@@ -31,7 +31,7 @@ Arquivos: `engine.js` (despacho, F_OPS/G_OPS), `keymap.js` (teclas do perfil 12C
 Build: `node scripts/build.js` junta tudo em um HTML (o empacotador só aceita `import {…} from '…';` em uma linha e `export function/const/class/let`).
 
 ## Testes
-- `npm test` → motor (390 testes). `node --test tests/ui/*.spec.js` → interface com Playwright (133). `npm run test:all` roda os dois (cerca de 1 min 30). Num PC novo: `npm install` e `npx playwright install chromium`.
+- `npm test` → motor (405 testes). `node --test tests/ui/*.spec.js` → interface com Playwright (142). `npm run test:all` roda os dois (cerca de 1 min 30). Num PC novo: `npm install` e `npx playwright install chromium`.
 - Tudo passa na versão atual. `tests/engine/verso.test.js` tem a tabela ESPERADO dos exemplos do verso.
 
 ## Plano da V2 — "12C completa"
@@ -50,7 +50,7 @@ Critério de pronto: testes verdes e resultados idênticos aos da HP 12C real qu
 - **V3 (plano atualizado em 05/11/2026, 10:34):** app completo, com todos os modelos, ênfase no que importa agora. Descrição de cada calculadora em `docs/CALCULADORAS.md`. Nova ordem (a 16C subiu porque é independente das demais):
   - ✅ V3.0 arquitetura de perfis + ALG fiel à 12C Platinum (feita em 05/11/2026).
   - 🚧 V3.1 HP-16C: **etapa 1 feita** (teclado, motor de inteiros, bases, verso); etapas 2 e 3 feitas (programação, I e (i), B?/F?, f MEM, tema, ponto flutuante); etapa 4 (conferência com o manual) feita em 26/11. Ver "V3.1 — HP-16C" abaixo.
-  - V3.2 Black-Scholes, perfil com formulário (cerca de 1 h).
+  - ✅ V3.2 Black-Scholes, perfil com formulário (feita em 26/11/2026; ver "V3.2" abaixo).
   - V3.3 HP-10C e 11C, base científica RPN comum (2 a 3 h).
   - V3.4 HP-15C: complexos, matrizes, SOLVE, integração; pode ser partida em duas (4 a 6 h).
   - Gargalo: só há HP 12C real para conferir; nos demais perfis o critério de pronto são os exemplos dos manuais oficiais (https://literature.hpcalc.org/).
@@ -99,10 +99,14 @@ Perfil `16c` (`kind: 'int'` em `profiles.js`) com motor próprio **`engine16.js`
 - **Etapa 4 (26/11/2026), conferida com o Collector's Edition Owner's Handbook, edição 2, nov/2025** (https://literature.hpcalc.org/official/hp16c-ce-oh-en.pdf; testes em `tests/engine/hp16c-manual.test.js`, com as páginas). Corrigido: DBL÷/DBLR leem Y (alto) e Z (baixo); DBL× e DBL÷ em complemento de 1; Error 0 quando o quociente não cabe; SB, CB e B? usam palavra em Y e bit em X (SB/CB descem a pilha, B? não mexe); WSIZE desce a pilha, usa o valor absoluto e dá Error 2 acima de 64; limites de MASKL/MASKR e das rotações; × não mexe no carry; RMD não mexe em flags; √x não mexe em G; empréstimo no complemento de 1; 1/x só no decimal; janela de 8 dígitos em BIN; liga em HEX; visor `P-b r-rrr`; decimal fixa 56 bits e a volta ao inteiro dá mantissa de 32 bits em Y e expoente de 2 em X; complemento, STATUS, SF/CF e CLEAR REG no decimal; registrador I com 68 bits e (i) pelo valor absoluto. Programas gravados antes (SB/CB/B? com dígito) continuam rodando como antes. O manual não tem Desfazer.
 - **Pendências conhecidas da 16C:** memória dinâmica (registradores conforme o programa, até 406 por (i); o app fica fixo em 32); STO/RCL I e (i) no decimal; f CLEAR PREFIX (mantissa) no decimal; limite do EEX (mantissa com mais de 7 inteiros); na volta ao inteiro o app zera Z, T e LAST X (o manual diz que a pilha não é apagada, mas o app não imita o formato BCD). **A confirmar** (o manual não é explícito): B? não mexer na pilha.
 
+## V3.2 — Black-Scholes (26/11/2026)
+Desenho aprovado: `docs/superpowers/specs/2026-11-26-black-scholes-design.md` (baseado nos programas ANBIMA v1.2: C-Pro I 1.9.4 e C-Pro R 3.3.4).
+Perfil `bs` (`kind: 'form'`, sem teclado): `blackscholes.js` (cálculo), `enginebs.js` (estado), `bsform.js` (tela). Mostra prêmios, situação, valor intrínseco e no tempo, setas "se aumentar", passo a passo, paridade e gregas; verso com conceitos. Taxas contínuas; vega e rô por 1 p.p.; teta por dia corrido. Fora: binomial, gráficos de estratégias, volatilidade implícita, americanas. Conferência: exemplos do livro do Hull, paridade e derivadas numéricas.
+
 ## Próximo passo
 **Marcas e temas (feito):** Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Gold" / "Platinum" grande e "Calc 12c" pequeno embaixo. Em Configurações o tema da placa do próprio modelo se chama **Padrão** (dourada na clássica, prateada na Platinum) e o outro é **Retro**; no modo desenvolvedor a lista também mostra a placa da outra marca ("Platinum" na clássica, "Gold" na Platinum). Lista de modelos: "Calc 12c Gold", "Calc 12c Platinum", "Calc 16c Dev" (marca da 16C: **Dev** grande e "Calc 16c" pequeno embaixo; combinar com tema próprio escuro, f laranja e g azul).
 
-**Próxima etapa: V3.2 (Black-Scholes).** Antes, decidir se as pendências conhecidas da 16C entram agora.
+**Próxima etapa: V3.3 (HP-10C e 11C).** As pendências conhecidas da 16C seguem em aberto.
 
 V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma conversa nova. Ela será o 2º perfil: registrar em `profiles.js` com mapa de teclas próprio (sem `modes` ALG, `indicators` próprios), engine de inteiros e verso próprio. Prompt curto sugerido: "Projeto Calc 12c: https://github.com/vavastack/calc12c. Leia CLAUDE.md, docs/HANDOFF.md, docs/HISTORICO.md e docs/CALCULADORAS.md. Depois execute a V3.1 (HP-16C) conforme o plano da V3 no HANDOFF. Responda em português."
 
@@ -126,10 +130,12 @@ V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma convers
 
 ## Não conferido
 - Etapa 4 da 16C não conferida em aparelho real nem no celular.
+- V3.2 não conferida no celular (teclado numérico do aparelho e instalação); só no Chromium de teste.
 - Instalação do app depois da mudança no manifest embutido: conferida só no Chromium de teste (sem erros), não no celular.
-- Testes de tempo instáveis em `tests/ui`: `reflex.spec.js` (linhas 44 e 90) e `glow.spec.js` (linha 21) falham de vez em quando e passam ao repetir.
+- Testes de tempo instáveis em `tests/ui`: `reflex.spec.js` (linha 44) e `glow.spec.js` (linha 21) falham de vez em quando e passam ao repetir (a falha perto da linha 90 do `reflex` foi corrigida na V3.2).
 
 ## Registro (últimas 10 entradas)
+- 2026-11-26 | interativo | V3.2 Black-Scholes; revisão Codex + Opus (docs/revisoes/2026-11-26-v3.2.md); teste instável do brilho corrigido; commit e push autorizados pelo Wanderson | consumo: 2 buscas, 3 PDFs ANBIMA, 1 revisão
 - 2026-11-26 | interativo | tamanho do build: 589.346 → 516.369 bytes (manifest sem base64 duplo e sem CR); limite do teste segue 600.000 e o Wanderson admite aumentar para as próximas calculadoras | consumo: n/a
 - 2026-11-26 | interativo | Playwright instalado (autorizado); 2 testes de interface consertados; 16C etapa 4; revisão Opus + Codex (docs/revisoes/2026-11-26-v3.1-etapa4.md); commit e push autorizados | consumo: manual lido por trechos; 1 revisão
 - 2026-11-22 | chat | escopo redefinido, padrão MW aplicado (CLAUDE.md e seções do HANDOFF) | consumo: n/a

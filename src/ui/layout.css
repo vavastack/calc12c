@@ -311,3 +311,36 @@ html:not([data-theme^="moderno"]) .display { border: 4px solid transparent;
 @media (orientation: landscape) { .verso { left: 0; right: 0; } .sigma-map { grid-template-columns: repeat(6, auto 14px auto); } }
 .v-tag.sigma-tag { writing-mode: horizontal-tb; transform: none; font-size: 16px; letter-spacing: 0; }
 .settings .group[hidden] { display: none; } /* grupos que só aparecem no modo desenvolvedor */
+
+/* ---- perfil de formulário (Black-Scholes): no lugar do visor, da gaveta e do teclado ---- */
+.calc[data-kind="form"] .display, .calc[data-kind="form"] .drawer-handle, .calc[data-kind="form"] .drawer, .calc[data-kind="form"] .keys { display: none; }
+.calc[data-kind="form"] { grid-template-columns: minmax(0, 1fr); }
+.calc[data-kind="form"] .top { grid-column: 1; grid-row: 1; }
+.bs { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 4; font-size: 13px; }
+.bs > * { flex: none; }
+.bs-bar { display: flex; gap: 8px; align-items: center; }
+.bs button, .bs input, .bs select { font: inherit; color: inherit; background: var(--key-flat); border: 1px solid var(--key-border); border-radius: 8px; padding: 6px 10px; min-height: 34px; }
+.bs .fmt-toggle { margin-left: auto; opacity: 1; }
+.bs-card { margin: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--body-solid); padding: 10px; }
+.bs-card h3, .bs-card summary { margin: 0; font-size: 13px; font-weight: 700; color: var(--brand); }
+.bs-card summary { cursor: pointer; }
+.bs-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.bs-field { display: grid; gap: 3px; min-width: 0; color: var(--sub); font-size: 12px; }
+.bs-row { display: flex; gap: 6px; min-width: 0; }
+.bs input { flex: 1; min-width: 0; width: 100%; font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 18px; text-align: right; background: #000; color: var(--display-text); user-select: text; -webkit-user-select: text; }
+.bs input[aria-invalid="true"] { border-color: #e5534b; }
+.bs-error { margin: 0; color: var(--brand); text-align: center; }
+.bs-error[hidden] { display: none; }
+.bs table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 6px; }
+.bs th, .bs td { padding: 4px 2px; text-align: right; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; }
+.bs th:first-child { text-align: left; font-weight: 400; color: var(--sub); width: 40%; }
+.bs output { font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 15px; }
+.bs [data-out$="money"] { font-family: inherit; font-size: 12px; }
+.bs-card small { display: block; margin-top: 6px; color: var(--sub); line-height: 1.35; }
+.bs dl { margin: 8px 0 0; }
+.bs dt { color: var(--sub); font-size: 12px; overflow-wrap: anywhere; }
+.bs dd { margin: 0 0 8px; text-align: right; }
+@media (orientation: landscape) {
+  .calc[data-kind="form"] .brand { margin-left: calc(-1 * var(--pl)); } /* sem a coluna de registradores, a placa começa na borda */
+  .calc[data-kind="form"] .settings { left: 10px; }
+}

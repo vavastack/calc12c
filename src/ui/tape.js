@@ -56,6 +56,7 @@ export function mountDrawer(ctx) {
   const tapeEl = drawer.querySelector('.tape');
 
   ctx.listeners.push((_c, s) => {
+    if (!s.stack) return; // perfil de formulário: sem fita nem memória
     const int = !!s.texts; // 16C: os valores já vêm escritos na base atual e não há n, i, PV, PMT, FV
     const regName = (n) => (int ? (n >= 16 ? 'R.' + (n - 16).toString(16) : 'R' + n.toString(16)).toUpperCase() : n >= 10 ? 'R.' + (n - 10) : 'R' + n);
     mem.innerHTML =

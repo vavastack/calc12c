@@ -103,7 +103,13 @@ test('com a permissão de movimento negada o brilho fica fixo e o app segue func
   await modern(page);
   await page.locator('.key[data-id="on"]').click();
   await page.locator('.settings button.motion').click(); // toque do usuário pede a permissão
-  await page.waitForTimeout(700); // o mouse do clique também move o brilho; espera assentar
+  // o mouse do clique também move o brilho: espera assentar de verdade (num PC ocupado leva mais que um tempo fixo)
+  await page.waitForFunction(() => {
+    const t = document.querySelector('.reflex').style.transform;
+    const parado = window.__antes === t;
+    window.__antes = t;
+    return parado;
+  }, null, { polling: 250, timeout: 10000 });
   const fixo = await tf(page);
   await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: 30, beta: 40 })));
   await page.waitForTimeout(100);

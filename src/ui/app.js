@@ -8,6 +8,7 @@ import { mountSettings } from './settings.js';
 import { startReflex } from './reflex.js';
 import { mountVerso } from './verso.js';
 import { makeSound } from './extras.js';
+import { mountForm } from './bsform.js';
 
 const NOTICE_MS = 2200;
 
@@ -106,12 +107,20 @@ export function mountApp(root, engine = createEngine()) {
       else title.textContent = p.name;
     }
     brand.querySelector('.model').textContent = modeLabel;
-    brand.setAttribute('aria-label', `${p.name}, calculadora ${p.kind === 'int' ? 'de programador' : 'financeira'} ${modeLabel}`);
+    const what = { int: 'de programador', form: 'de opções' }[p.kind] ?? 'financeira';
+    brand.setAttribute('aria-label', `${p.name}, calculadora ${what} ${modeLabel}`);
+  };
+  // perfil de formulário (Black-Scholes): a tela própria entra no lugar do visor e do teclado
+  const buildForm = () => {
+    ctx.form?.el.remove();
+    ctx.form = ctx.profile.kind === 'form' ? mountForm(ctx) : null;
+    calc.dataset.kind = ctx.profile.kind;
   };
   ctx.render = () => {
     const s = engine.state;
     paintBrand(s);
-    renderDisplay(display, s);
+    if (ctx.form) ctx.form.render(s);
+    else renderDisplay(display, s);
     calc.dataset.shift = s.shift ?? '';
     ctx.listeners.forEach((fn) => fn(ctx, s));
   };
@@ -203,6 +212,7 @@ export function mountApp(root, engine = createEngine()) {
   const getOnKey = () => keys.querySelector('button.key[data-id="on"]');
   function bindOnKey() { // a tecla é refeita quando o perfil muda: os ouvintes dela são ligados a cada montagem
     const onKey = getOnKey();
+    if (!onKey) return; // perfil sem teclado
     onKey.addEventListener('pointerdown', () => {
       held = false;
       clearTimeout(holdTimer);
@@ -218,6 +228,7 @@ export function mountApp(root, engine = createEngine()) {
   // rótulo da tecla ON: "≡" (menu) ou "ON"; sem o "OFF" impresso, já que a tecla agora abre as configurações
   ctx.setOnStyle = (style) => {
     const onKey = getOnKey();
+    if (!onKey) return;
     const menu = style !== 'on';
     onKey.querySelector('.lm').textContent = menu ? '≡' : 'ON';
     onKey.querySelector('.lf').textContent = menu ? '' : 'OFF'; // no estilo ON mantém o rótulo impresso da HP
@@ -281,6 +292,7 @@ export function mountApp(root, engine = createEngine()) {
     ctx.profile = getProfile(engine.profile);
     saveActiveProfile(engine.profile);
     buildKeys();
+    buildForm();
     ctx.setOnStyle(ctx.settings?.get().onStyle ?? 'on');
     ctx.verso.el.remove();
     ctx.verso = mountVerso(ctx);
@@ -296,6 +308,7 @@ export function mountApp(root, engine = createEngine()) {
   };
   ctx.settings = mountSettings(ctx);
   ctx.listeners.push(() => saveState(engine)); // salvamento automático
+  buildForm();
   ctx.render();
   return ctx;
 }

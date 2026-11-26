@@ -468,6 +468,39 @@ html:not([data-theme^="moderno"]) .display { border: 4px solid transparent;
 .v-tag.sigma-tag { writing-mode: horizontal-tb; transform: none; font-size: 16px; letter-spacing: 0; }
 .settings .group[hidden] { display: none; } /* grupos que só aparecem no modo desenvolvedor */
 
+/* ---- perfil de formulário (Black-Scholes): no lugar do visor, da gaveta e do teclado ---- */
+.calc[data-kind="form"] .display, .calc[data-kind="form"] .drawer-handle, .calc[data-kind="form"] .drawer, .calc[data-kind="form"] .keys { display: none; }
+.calc[data-kind="form"] { grid-template-columns: minmax(0, 1fr); }
+.calc[data-kind="form"] .top { grid-column: 1; grid-row: 1; }
+.bs { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 4; font-size: 13px; }
+.bs > * { flex: none; }
+.bs-bar { display: flex; gap: 8px; align-items: center; }
+.bs button, .bs input, .bs select { font: inherit; color: inherit; background: var(--key-flat); border: 1px solid var(--key-border); border-radius: 8px; padding: 6px 10px; min-height: 34px; }
+.bs .fmt-toggle { margin-left: auto; opacity: 1; }
+.bs-card { margin: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--body-solid); padding: 10px; }
+.bs-card h3, .bs-card summary { margin: 0; font-size: 13px; font-weight: 700; color: var(--brand); }
+.bs-card summary { cursor: pointer; }
+.bs-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.bs-field { display: grid; gap: 3px; min-width: 0; color: var(--sub); font-size: 12px; }
+.bs-row { display: flex; gap: 6px; min-width: 0; }
+.bs input { flex: 1; min-width: 0; width: 100%; font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 18px; text-align: right; background: #000; color: var(--display-text); user-select: text; -webkit-user-select: text; }
+.bs input[aria-invalid="true"] { border-color: #e5534b; }
+.bs-error { margin: 0; color: var(--brand); text-align: center; }
+.bs-error[hidden] { display: none; }
+.bs table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 6px; }
+.bs th, .bs td { padding: 4px 2px; text-align: right; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; }
+.bs th:first-child { text-align: left; font-weight: 400; color: var(--sub); width: 40%; }
+.bs output { font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 15px; }
+.bs [data-out$="money"] { font-family: inherit; font-size: 12px; }
+.bs-card small { display: block; margin-top: 6px; color: var(--sub); line-height: 1.35; }
+.bs dl { margin: 8px 0 0; }
+.bs dt { color: var(--sub); font-size: 12px; overflow-wrap: anywhere; }
+.bs dd { margin: 0 0 8px; text-align: right; }
+@media (orientation: landscape) {
+  .calc[data-kind="form"] .brand { margin-left: calc(-1 * var(--pl)); } /* sem a coluna de registradores, a placa começa na borda */
+  .calc[data-kind="form"] .settings { left: 10px; }
+}
+
 </style>
 </head>
 <body>
@@ -601,7 +634,7 @@ const BRACKETS_12C = [
 
 // Limites e comportamentos que variam entre os modelos (a clássica é o padrão):
 // maxLines = linhas de programa; maxFlows = fluxos CFj além do CFo; regCount = registradores (10 = R0-R9, 20 = + .0-.9);
-// kind = tipo de motor ('dec' = decimal das HP 10C a 12C; 'int' = inteiros de largura fixa da 16C);
+// kind = tipo de motor ('dec' = decimal das HP 10C a 12C; 'int' = inteiros de largura fixa da 16C; 'form' = formulário, sem teclado);
 // undo = teclas g ← (Backspace) e g Undo; clearPrgmKeepsPc = f CLEAR PRGM em RUN não leva à linha 00.
 const LIMITS_12C = { kind: 'dec', maxLines: 99, maxFlows: 20, regCount: 10, undo: false, clearPrgmKeepsPc: false };
 
@@ -705,6 +738,23 @@ registerProfile({
   themes: ['retro', 'moderno'],
   defaultTheme: 'retro',
   regCount: 32,
+});
+
+// Black-Scholes: não é uma HP. Perfil com formulário (bsform.js), sem teclado nem pilha.
+registerProfile({
+  id: 'bs',
+  name: 'Black-Scholes',
+  label: 'Black-Scholes (opções)',
+  title: ['B-S', 'Calc RPN'],
+  model: 'BS',
+  kind: 'form',
+  keys: [],
+  keyById: new Map(),
+  modes: ['rpn'],
+  indicators: [],
+  brackets: [],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
 });
 
 return { DEFAULT_PROFILE, ALL_THEMES, registerProfile, hasProfile, getProfile, listProfiles, allowedThemes, themeFor };
@@ -4342,22 +4392,225 @@ class Engine16 {
 return { Engine16 };
 })();
 
+const __m_blackscholes = (() => {
+// Black–Scholes–Merton para opções europeias. Taxas, dividendos e volatilidade em número decimal ao ano
+// (0,10 = 10%), com capitalização contínua; prazo em anos.
+
+// Normal padrão acumulada em precisão dupla (algoritmo de Hart, na versão de G. West, 2005).
+function normCdf(x) {
+  const a = Math.abs(x);
+  let c = 0;
+  if (a <= 37) {
+    const e = Math.exp(-a * a / 2);
+    if (a < 7.07106781186547) {
+      let n = 3.52624965998911e-2 * a + 0.700383064443688;
+      n = n * a + 6.37396220353165;
+      n = n * a + 33.912866078383;
+      n = n * a + 112.079291497871;
+      n = n * a + 221.213596169931;
+      n = n * a + 220.206867912376;
+      let d = 8.83883476483184e-2 * a + 1.75566716318264;
+      d = d * a + 16.064177579207;
+      d = d * a + 86.7807322029461;
+      d = d * a + 296.564248779674;
+      d = d * a + 637.333633378831;
+      d = d * a + 793.826512519948;
+      d = d * a + 440.413735824752;
+      c = (e * n) / d;
+    } else {
+      let f = a + 0.65;
+      f = a + 4 / f;
+      f = a + 3 / f;
+      f = a + 2 / f;
+      f = a + 1 / f;
+      c = e / f / 2.506628274631;
+    }
+  }
+  return x > 0 ? 1 - c : c;
+}
+
+const normPdf = (x) => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+
+// Texto digitado → número escrito com ponto decimal e sem milhar, ou null se não for um número simples.
+// No formato brasileiro o ponto pode ser milhar ("1.000") ou decimal ("42.5", "0.125").
+function plainNumber(text, locale = 'br') {
+  let t = String(text).trim();
+  if (locale === 'us') {
+    if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
+  } else if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else t = t.replace(',', '.');
+  return /^-?(\d+(\.\d*)?|\.\d+)$/.test(t) ? t : null;
+}
+
+function parseNumber(text, locale = 'br') {
+  const t = plainNumber(text, locale);
+  return t === null ? NaN : Number(t);
+}
+
+const POSITIVE = { s: 'O preço do ativo', k: 'O preço de exercício', t: 'O prazo', v: 'A volatilidade' };
+
+function check(p) {
+  for (const [field, nome] of Object.entries(POSITIVE)) {
+    if (!(Number.isFinite(p[field]) && p[field] > 0)) return { field, message: `${nome} precisa ser maior que zero.` };
+  }
+  if (!Number.isFinite(p.r)) return { field: 'r', message: 'Informe a taxa livre de risco.' };
+  if (!(Number.isFinite(p.q) && p.q >= 0)) return { field: 'q', message: 'Os dividendos não podem ser negativos.' };
+  return null;
+}
+
+// Preços e termos intermediários.
+function core({ s, k, t, r, v, q }) {
+  const sq = v * Math.sqrt(t);
+  const d1 = (Math.log(s / k) + (r - q + v * v / 2) * t) / sq;
+  const d2 = d1 - sq;
+  const sd = s * Math.exp(-q * t); // ativo descontado dos dividendos
+  const kd = k * Math.exp(-r * t); // exercício trazido a valor presente
+  const nd1 = normCdf(d1);
+  const nd2 = normCdf(d2);
+  return { d1, d2, nd1, nd2, sd, kd, call: sd * nd1 - kd * nd2, put: kd * normCdf(-d2) - sd * normCdf(-d1) };
+}
+
+// Entrada { s, k, t, r, v, q }; devolve { error: { field, message } } ou o resultado completo.
+// Gregas: vega e rô por 1 ponto percentual; teta por dia corrido.
+function blackScholes(input) {
+  const p = { q: 0, ...input };
+  const error = check(p);
+  if (error) return { error };
+  const { s, k, t, r, v, q } = p;
+  const c = core(p);
+  const dq = Math.exp(-q * t);
+  const pdf = normPdf(c.d1);
+  const gamma = (dq * pdf) / (s * v * Math.sqrt(t));
+  const vega = (c.sd * pdf * Math.sqrt(t)) / 100;
+  const decay = -(c.sd * pdf * v) / (2 * Math.sqrt(t));
+  const side = (sign, price, delta, theta, rho) => {
+    const intrinsic = Math.max(0, sign * (s - k));
+    const moneyness = s === k ? 'atm' : sign * (s - k) > 0 ? 'itm' : 'otm';
+    return { price, moneyness, intrinsic, time: price - intrinsic, delta, gamma, vega, theta: theta / 365, rho: rho / 100 };
+  };
+  const call = side(1, c.call, dq * c.nd1, decay - r * c.kd * c.nd2 + q * c.sd * c.nd1, t * c.kd * c.nd2);
+  const put = side(-1, c.put, -dq * normCdf(-c.d1), decay + r * c.kd * normCdf(-c.d2) - q * c.sd * normCdf(-c.d1), -t * c.kd * normCdf(-c.d2));
+  const numbers = [c.d1, c.d2, c.sd, c.kd, ...[call, put].flatMap((x) => [x.price, x.delta, x.gamma, x.vega, x.theta, x.rho])];
+  if (!numbers.every(Number.isFinite)) return { error: { field: null, message: 'Números extremos demais para calcular: confira prazo, taxa e volatilidade.' } };
+  // sentido de cada fator: o sinal da derivada (vale mesmo quando a mudança no prêmio é minúscula)
+  const dir = (a, b) => ({ call: Math.sign(a) || 0, put: Math.sign(b) || 0 });
+  return {
+    d1: c.d1,
+    d2: c.d2,
+    nd1: c.nd1,
+    nd2: c.nd2,
+    call,
+    put,
+    parity: { left: c.call - c.put, right: c.sd - c.kd, sd: c.sd, kd: c.kd },
+    factors: {
+      s: dir(call.delta, put.delta),
+      k: dir(-c.nd2, normCdf(-c.d2)),
+      r: dir(call.rho, put.rho),
+      t: dir(-call.theta, -put.theta),
+      v: dir(vega, vega),
+    },
+  };
+}
+
+return { normCdf, plainNumber, parseNumber, blackScholes };
+})();
+
+const __m_enginebs = (() => {
+// "Motor" do perfil Black-Scholes: guarda o que foi digitado no formulário e calcula na hora.
+// Segue o mínimo da interface dos outros motores (state, press, serialize, restore, reset...), sem teclado nem fita.
+const { blackScholes, parseNumber, plainNumber } = __m_blackscholes;
+
+const VERSION = 1;
+const TERM_UNITS = { year: 1, bus: 252, cal: 365 }; // divisor do prazo: anos, dias úteis, dias corridos
+const FIELDS = ['s', 'k', 't', 'r', 'v', 'q'];
+const blank = () => ({ s: '', k: '', t: '', r: '', v: '', q: '', unit: 'year' });
+
+class EngineBS {
+  constructor(opts = {}) {
+    this.profile = opts.profile ?? 'bs';
+    this.locale = opts.locale ?? 'br';
+    this.mode = 'rpn';
+    this.inputs = blank();
+    this.tape = [];
+  }
+
+  setInput(name, value) {
+    if (name === 'unit') {
+      if (Object.hasOwn(TERM_UNITS, value)) this.inputs.unit = value;
+    } else if (FIELDS.includes(name)) this.inputs[name] = String(value).slice(0, 20);
+  }
+
+  result() {
+    const i = this.inputs;
+    const n = (name) => parseNumber(i[name], this.locale);
+    return blackScholes({ s: n('s'), k: n('k'), t: n('t') / TERM_UNITS[i.unit], r: n('r') / 100, v: n('v') / 100, q: i.q.trim() === '' ? 0 : n('q') / 100 });
+  }
+
+  get state() {
+    return { profile: this.profile, mode: 'rpn', locale: this.locale, inputs: { ...this.inputs }, result: this.result(), tape: [], shift: null, error: null };
+  }
+
+  setLocale(locale) {
+    if (locale !== 'br' && locale !== 'us') throw new Error('formato desconhecido: ' + locale);
+    // o que já foi digitado passa para o separador novo, para continuar valendo o mesmo número
+    for (const f of FIELDS) {
+      const t = plainNumber(this.inputs[f], this.locale);
+      if (t !== null) this.inputs[f] = locale === 'br' ? t.replace('.', ',') : t;
+    }
+    this.locale = locale;
+  }
+
+  reset() {
+    this.inputs = blank();
+  }
+
+  press() {}
+
+  backspace() {}
+
+  takePauses() {
+    return [];
+  }
+
+  serialize() {
+    return JSON.stringify({ v: VERSION, profile: this.profile, locale: this.locale, inputs: this.inputs });
+  }
+
+  static restore(json) {
+    const o = JSON.parse(json);
+    const bad = () => new Error('estado salvo inválido');
+    if (!o || o.v !== VERSION || typeof o.profile !== 'string' || (o.locale !== 'br' && o.locale !== 'us')) throw bad();
+    const i = o.inputs;
+    if (!i || !Object.hasOwn(TERM_UNITS, i.unit) || !FIELDS.every((f) => typeof i[f] === 'string' && i[f].length <= 20)) throw bad();
+    const e = new EngineBS({ profile: o.profile, locale: o.locale });
+    for (const k of Object.keys(e.inputs)) e.inputs[k] = i[k];
+    return e;
+  }
+}
+
+return { TERM_UNITS, EngineBS };
+})();
+
 const __m_engines = (() => {
-// Escolhe o motor pelo tipo do perfil: decimal (HP 10C a 12C) ou inteiros de largura fixa (HP-16C).
+// Escolhe o motor pelo tipo do perfil: decimal (HP 10C a 12C), inteiros de largura fixa (HP-16C) ou formulário (Black-Scholes).
 const { Engine } = __m_engine;
 const { Engine16 } = __m_engine16;
+const { EngineBS } = __m_enginebs;
 const { DEFAULT_PROFILE, getProfile, hasProfile } = __m_profiles;
+
+const BY_KIND = { dec: Engine, int: Engine16, form: EngineBS };
 
 function createEngine(opts = {}) {
   const profile = opts.profile ?? DEFAULT_PROFILE;
-  return getProfile(profile).kind === 'int' ? new Engine16({ ...opts, profile }) : new Engine({ ...opts, profile });
+  const Motor = BY_KIND[getProfile(profile).kind];
+  return new Motor({ ...opts, profile });
 }
 
 function restoreEngine(json) {
   const o = JSON.parse(json);
   const id = o && typeof o === 'object' ? o.profile : undefined;
-  if (typeof id === 'string' && hasProfile(id) && getProfile(id).kind === 'int') return Engine16.restore(json);
-  return Engine.restore(json);
+  const kind = typeof id === 'string' && hasProfile(id) ? getProfile(id).kind : 'dec';
+  return BY_KIND[kind].restore(json);
 }
 
 return { createEngine, restoreEngine };
@@ -4412,6 +4665,7 @@ const KEY_TO_ID = {
 function bindKeyboard(engine, onChange = () => {}, target = window) {
   const handler = (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (getProfile(engine.profile).kind === 'form' || ev.target?.closest?.('input, select, textarea')) return; // quem digita é o campo
     if (ev.key === 'Backspace') {
       ev.preventDefault();
       engine.backspace();
@@ -4561,6 +4815,7 @@ function mountDrawer(ctx) {
   const tapeEl = drawer.querySelector('.tape');
 
   ctx.listeners.push((_c, s) => {
+    if (!s.stack) return; // perfil de formulário: sem fita nem memória
     const int = !!s.texts; // 16C: os valores já vêm escritos na base atual e não há n, i, PV, PMT, FV
     const regName = (n) => (int ? (n >= 16 ? 'R.' + (n - 16).toString(16) : 'R' + n.toString(16)).toUpperCase() : n >= 10 ? 'R.' + (n - 10) : 'R' + n);
     mem.innerHTML =
@@ -5644,6 +5899,35 @@ const VERSO_16C = [
   },
 ];
 
+// Black-Scholes: só conceitos, sem exemplos executáveis. Itens citam os programas detalhados da ANBIMA (v1.2, 2026).
+const doc = (id, title, text) => ({ id, title, text, ready: false, variants: [] });
+const VERSO_BS = [
+  {
+    id: 'bs-op', tag: 'OPÇÃO', title: 'Call, put e quem é quem', note: 'ANBIMA: C-Pro I 1.9.4.1 a 1.9.4.3; C-Pro R 3.3.4.3.',
+    items: [
+      doc('bs-call', 'Call e put', 'Call é opção de compra; put é opção de venda, ao preço de exercício. A europeia só pode ser exercida no vencimento; a americana, a qualquer momento até lá.'),
+      doc('bs-partes', 'Titular e lançador', 'O titular compra a opção, paga o prêmio e tem o direito. O lançador vende, recebe o prêmio e assume a obrigação se o titular exercer.'),
+      doc('bs-money', 'Moneyness', 'Call dentro do dinheiro: ativo acima do exercício. Put dentro do dinheiro: ativo abaixo. Iguais: no dinheiro.'),
+    ],
+  },
+  {
+    id: 'bs-premio', tag: 'PRÊMIO', title: 'Valor e prêmio', note: 'ANBIMA: C-Pro I 1.9.4.4 e 1.9.4.4.1.',
+    items: [
+      doc('bs-valor', 'Intrínseco e tempo', 'Prêmio = valor intrínseco + valor no tempo. O intrínseco é o ganho de exercer agora (nunca negativo).'),
+      doc('bs-fatores', 'Cinco fatores', 'Preço à vista, preço de exercício, taxa de juros, prazo até o vencimento e volatilidade do ativo. Dividendos também pesam.'),
+    ],
+  },
+  {
+    id: 'bs-modelo', tag: 'MODELO', title: 'Black & Scholes', note: 'ANBIMA: C-Pro I 1.9.4.4.3 (conceito do modelo).',
+    items: [
+      doc('bs-ideia', 'A ideia', 'Dá o preço teórico de uma opção europeia supondo volatilidade e juros constantes, preços que variam de forma contínua (lognormal) e nenhum custo de operação.'),
+      doc('bs-n', 'N(d1) e N(d2)', 'N é a probabilidade acumulada da normal padrão. N(d2) é a chance, no mundo neutro ao risco, de a call ser exercida. Sem dividendos, N(d1) é o delta da call.'),
+      doc('bs-taxa', 'Taxa contínua', 'A tela pede taxa contínua. A partir de uma taxa efetiva anual i: contínua = ln(1 + i). Exemplo: 10% efetivos são 9,53% contínuos.'),
+      doc('bs-gregas', 'Gregas', 'Medem a sensibilidade do prêmio, de forma aproximada, para mudanças pequenas. Delta: preço do ativo. Gama: variação do próprio delta. Vega: volatilidade. Teta: passagem do tempo. Rô: juros.'),
+    ],
+  },
+];
+
 // Guia do verso de cada perfil.
 // O grupo ALG só existe na Platinum.
 // Na Platinum o GTO tem 3 dígitos (400 linhas): os exemplos de programa ganham um zero (GTO 04 → GTO 004).
@@ -5662,6 +5946,7 @@ const VERSO_BY_PROFILE = {
   '12c': { sections: VERSO.filter((g) => g.id !== 'alg'), sigma: SIGMA_MAP },
   '12cp': { sections: forPlatinum(VERSO), sigma: SIGMA_MAP },
   '16c': { sections: VERSO_16C, sigma: [] },
+  bs: { sections: VERSO_BS, sigma: [], hint: 'Conceitos para estudo. Os itens citados são dos programas detalhados da ANBIMA, versão 1.2 (2026).' },
 };
 
 // Uma variante pode depender da gravação do programa: `pre` é o rótulo de outra variante do mesmo exemplo,
@@ -5676,7 +5961,7 @@ function preKeys(item, variant) {
 // Sequência completa de teclas de uma variante (prévia + própria).
 const fullKeys = (item, variant) => [preKeys(item, variant), variant.keys].filter(Boolean).join(' ');
 
-return { SIGMA_MAP, VERSO, VERSO_16C, VERSO_BY_PROFILE, preKeys, fullKeys };
+return { SIGMA_MAP, VERSO, VERSO_16C, VERSO_BS, VERSO_BY_PROFILE, preKeys, fullKeys };
 })();
 
 const __m_verso = (() => {
@@ -5750,7 +6035,7 @@ function mountVerso(ctx) {
   el.innerHTML =
     '<header class="verso-head"><span class="verso-title">Verso · guia rápido</span>' +
     '<button type="button" class="verso-close" aria-label="Voltar à frente da calculadora">✕</button></header>' +
-    '<p class="verso-hint">Os exemplos usam a pilha RPN: digite o número, ENTER, e depois a função (se a calculadora estiver em ALG, ela passa para RPN ao executar; os exemplos do grupo ALG ligam o ALG sozinhos). Toque em Executar para ver as teclas sendo apertadas.</p>' +
+    `<p class="verso-hint">${data.hint ?? 'Os exemplos usam a pilha RPN: digite o número, ENTER, e depois a função (se a calculadora estiver em ALG, ela passa para RPN ao executar; os exemplos do grupo ALG ligam o ALG sozinhos). Toque em Executar para ver as teclas sendo apertadas.'}</p>` +
     (data.sigma.length ? `<section class="v-sec sigma"><span class="v-tag sigma-tag" aria-hidden="true">Σ</span><div class="v-body"><h3>Estatística: onde ficam os totais</h3><div class="sigma-map">${sigma}</div></div></section>` : '') +
     secs;
   ctx.calc.append(el);
@@ -5804,6 +6089,114 @@ function mountVerso(ctx) {
 return { chipsOf, expandKeys, mountVerso };
 })();
 
+const __m_bsform = (() => {
+// Tela do perfil Black-Scholes: formulário e resultados. Entra no lugar do visor e do teclado.
+// Os campos são montados uma vez (para não perder o foco ao digitar); a cada mudança só os resultados são reescritos.
+const { formatNumber } = __m_number;
+
+const FIELDS = [
+  ['s', 'Preço do ativo (S)'], ['k', 'Preço de exercício (K)'], ['t', 'Prazo (T)'],
+  ['r', 'Taxa livre de risco, % a.a. (contínua)'], ['v', 'Volatilidade, % a.a.'], ['q', 'Dividendos, % a.a. (opcional)'],
+];
+const MONEY = { itm: 'dentro do dinheiro', atm: 'no dinheiro', otm: 'fora do dinheiro' };
+const ARROW = { 1: '↑', 0: '=', '-1': '↓' };
+const FACTORS = [['s', 'Preço do ativo'], ['k', 'Preço de exercício'], ['r', 'Taxa de juros'], ['t', 'Prazo'], ['v', 'Volatilidade']];
+const GREEKS = [['delta', 'Delta'], ['gamma', 'Gama'], ['vega', 'Vega (1 p.p.)'], ['theta', 'Teta (1 dia corrido)'], ['rho', 'Rô (1 p.p.)']];
+
+const out = (id) => `<output data-out="${id}">—</output>`;
+const table = (rows) => '<table><thead><tr><th></th><th>Call</th><th>Put</th></tr></thead><tbody>' +
+  rows.map(([label, a, b]) => `<tr><th scope="row">${label}</th><td>${out(a)}</td><td>${out(b)}</td></tr>`).join('') + '</tbody></table>';
+const pair = (id, label) => [label, 'call-' + id, 'put-' + id];
+
+function mountForm(ctx) {
+  const el = document.createElement('section');
+  el.className = 'bs';
+  el.setAttribute('aria-label', 'Calculadora de opções Black-Scholes');
+  el.innerHTML =
+    '<div class="bs-bar"><button type="button" class="bs-menu">≡ Menu</button><button type="button" class="bs-guide">Verso</button>' +
+    '<button type="button" class="fmt-toggle" aria-label="Alternar formato dos números (pt-BR / en-US)"></button></div>' +
+    '<form class="bs-card bs-inputs" autocomplete="off" novalidate>' +
+    FIELDS.map(([name, label]) => {
+      const input = `<input name="${name}" inputmode="${name === 'r' ? 'text' : 'decimal'}" maxlength="20">`; // o juro pode ser negativo
+      const unit = name === 't' ? '<select name="unit" aria-label="Unidade do prazo"><option value="year">anos</option><option value="bus">dias úteis</option><option value="cal">dias corridos</option></select>' : '';
+      return `<label class="bs-field"><span>${label}</span><span class="bs-row">${input}${unit}</span></label>`;
+    }).join('') + '</form>' +
+    '<p class="bs-error" role="status"></p>' +
+    '<div class="bs-card bs-result" aria-live="polite"><h3>Resultado</h3>' +
+    table([pair('price', 'Prêmio'), pair('money', 'Situação'), pair('intrinsic', 'Valor intrínseco'), pair('time', 'Valor no tempo')]) +
+    '<small class="bs-note"></small></div>' +
+    '<div class="bs-card"><h3>Se aumentar…</h3>' + table(FACTORS.map(([f, l]) => [l, `f-${f}-call`, `f-${f}-put`])) +
+    '<small>Cada seta muda um fator por vez, com os seus números. Na put europeia, e na call com dividendos, o efeito do prazo pode ir para qualquer lado.</small></div>' +
+    '<details class="bs-card bs-steps"><summary>Passo a passo</summary><dl>' +
+    '<dt>d1 = [ln(S/K) + (r − q + σ²/2)·T] / (σ·√T)</dt><dd>' + out('d1') + '</dd>' +
+    '<dt>d2 = d1 − σ·√T</dt><dd>' + out('d2') + '</dd>' +
+    '<dt>N(d1)</dt><dd>' + out('nd1') + '</dd><dt>N(d2)</dt><dd>' + out('nd2') + '</dd>' +
+    '<dt>S·e^(−qT) (ativo sem os dividendos)</dt><dd>' + out('sd') + '</dd>' +
+    '<dt>K·e^(−rT) (exercício a valor presente)</dt><dd>' + out('kd') + '</dd>' +
+    '<dt>Call = S·e^(−qT)·N(d1) − K·e^(−rT)·N(d2)</dt><dd>' + out('f-call') + '</dd>' +
+    '<dt>Put = K·e^(−rT)·N(−d2) − S·e^(−qT)·N(−d1)</dt><dd>' + out('f-put') + '</dd>' +
+    '<dt>Paridade: Call − Put</dt><dd>' + out('par-left') + '</dd>' +
+    '<dt>Paridade: S·e^(−qT) − K·e^(−rT)</dt><dd>' + out('par-right') + '</dd></dl></details>' +
+    '<details class="bs-card bs-greeks"><summary>Gregas</summary>' + table(GREEKS.map(([g, l]) => pair(g, l))) + '</details>';
+  ctx.calc.insertBefore(el, ctx.notice);
+
+  const form = el.querySelector('form');
+  form.addEventListener('submit', (ev) => ev.preventDefault());
+  for (const type of ['input', 'change']) {
+    form.addEventListener(type, (ev) => {
+      ctx.engine.setInput(ev.target.name, ev.target.value);
+      ctx.render();
+    });
+  }
+  el.querySelector('.bs-menu').addEventListener('click', () => ctx.settings.toggle());
+  el.querySelector('.bs-guide').addEventListener('click', () => ctx.verso.toggle());
+  el.querySelector('.fmt-toggle').addEventListener('click', () => {
+    ctx.engine.setLocale(ctx.engine.locale === 'br' ? 'us' : 'br');
+    ctx.render();
+  });
+
+  const set = (id, text) => (el.querySelector(`[data-out="${id}"]`).textContent = text);
+  const render = (s) => {
+    for (const [name, value] of Object.entries(s.inputs)) {
+      const field = form.elements[name];
+      if (field.value !== value) field.value = value;
+    }
+    el.querySelector('.fmt-toggle').textContent = s.locale === 'br' ? 'BR' : 'US';
+    const o = s.result;
+    const error = el.querySelector('.bs-error');
+    error.hidden = !o.error;
+    error.textContent = o.error?.message ?? '';
+    for (const [name] of FIELDS) form.elements[name].setAttribute('aria-invalid', String(o.error?.field === name && s.inputs[name] !== ''));
+    if (o.error) {
+      for (const x of el.querySelectorAll('[data-out]')) x.textContent = '—';
+      el.querySelector('.bs-note').textContent = '';
+      return;
+    }
+    const n = (v, d = 2) => formatNumber(v, d, s.locale);
+    for (const side of ['call', 'put']) {
+      const x = o[side];
+      set(`${side}-price`, n(x.price));
+      set(`${side}-money`, MONEY[x.moneyness]);
+      set(`${side}-intrinsic`, n(x.intrinsic));
+      set(`${side}-time`, n(x.time));
+      for (const [g] of GREEKS) set(`${side}-${g}`, n(x[g], 4));
+      for (const [f] of FACTORS) set(`f-${f}-${side}`, ARROW[o.factors[f][side]]);
+      set(`f-${side}`, n(x.price, 4));
+    }
+    el.querySelector('.bs-note').textContent = o.call.time < -0.005 || o.put.time < -0.005
+      ? 'Valor no tempo negativo: acontece em opção europeia muito dentro do dinheiro, que só pode ser exercida no vencimento.' : '';
+    for (const id of ['d1', 'd2', 'nd1', 'nd2']) set(id, n(o[id], 4));
+    set('sd', n(o.parity.sd, 4));
+    set('kd', n(o.parity.kd, 4));
+    set('par-left', n(o.parity.left, 4));
+    set('par-right', n(o.parity.right, 4));
+  };
+  return { el, render };
+}
+
+return { mountForm };
+})();
+
 const __m_app = (() => {
 const { createEngine } = __m_engines;
 const { getProfile } = __m_profiles;
@@ -5815,6 +6208,7 @@ const { mountSettings } = __m_settings;
 const { startReflex } = __m_reflex;
 const { mountVerso } = __m_verso;
 const { makeSound } = __m_extras;
+const { mountForm } = __m_bsform;
 
 const NOTICE_MS = 2200;
 
@@ -5913,12 +6307,20 @@ function mountApp(root, engine = createEngine()) {
       else title.textContent = p.name;
     }
     brand.querySelector('.model').textContent = modeLabel;
-    brand.setAttribute('aria-label', `${p.name}, calculadora ${p.kind === 'int' ? 'de programador' : 'financeira'} ${modeLabel}`);
+    const what = { int: 'de programador', form: 'de opções' }[p.kind] ?? 'financeira';
+    brand.setAttribute('aria-label', `${p.name}, calculadora ${what} ${modeLabel}`);
+  };
+  // perfil de formulário (Black-Scholes): a tela própria entra no lugar do visor e do teclado
+  const buildForm = () => {
+    ctx.form?.el.remove();
+    ctx.form = ctx.profile.kind === 'form' ? mountForm(ctx) : null;
+    calc.dataset.kind = ctx.profile.kind;
   };
   ctx.render = () => {
     const s = engine.state;
     paintBrand(s);
-    renderDisplay(display, s);
+    if (ctx.form) ctx.form.render(s);
+    else renderDisplay(display, s);
     calc.dataset.shift = s.shift ?? '';
     ctx.listeners.forEach((fn) => fn(ctx, s));
   };
@@ -6010,6 +6412,7 @@ function mountApp(root, engine = createEngine()) {
   const getOnKey = () => keys.querySelector('button.key[data-id="on"]');
   function bindOnKey() { // a tecla é refeita quando o perfil muda: os ouvintes dela são ligados a cada montagem
     const onKey = getOnKey();
+    if (!onKey) return; // perfil sem teclado
     onKey.addEventListener('pointerdown', () => {
       held = false;
       clearTimeout(holdTimer);
@@ -6025,6 +6428,7 @@ function mountApp(root, engine = createEngine()) {
   // rótulo da tecla ON: "≡" (menu) ou "ON"; sem o "OFF" impresso, já que a tecla agora abre as configurações
   ctx.setOnStyle = (style) => {
     const onKey = getOnKey();
+    if (!onKey) return;
     const menu = style !== 'on';
     onKey.querySelector('.lm').textContent = menu ? '≡' : 'ON';
     onKey.querySelector('.lf').textContent = menu ? '' : 'OFF'; // no estilo ON mantém o rótulo impresso da HP
@@ -6088,6 +6492,7 @@ function mountApp(root, engine = createEngine()) {
     ctx.profile = getProfile(engine.profile);
     saveActiveProfile(engine.profile);
     buildKeys();
+    buildForm();
     ctx.setOnStyle(ctx.settings?.get().onStyle ?? 'on');
     ctx.verso.el.remove();
     ctx.verso = mountVerso(ctx);
@@ -6103,6 +6508,7 @@ function mountApp(root, engine = createEngine()) {
   };
   ctx.settings = mountSettings(ctx);
   ctx.listeners.push(() => saveState(engine)); // salvamento automático
+  buildForm();
   ctx.render();
   return ctx;
 }

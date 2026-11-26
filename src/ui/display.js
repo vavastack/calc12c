@@ -46,6 +46,7 @@ const KEY_TO_ID = {
 export function bindKeyboard(engine, onChange = () => {}, target = window) {
   const handler = (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (getProfile(engine.profile).kind === 'form' || ev.target?.closest?.('input, select, textarea')) return; // quem digita é o campo
     if (ev.key === 'Backspace') {
       ev.preventDefault();
       engine.backspace();

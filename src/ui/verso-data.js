@@ -240,6 +240,35 @@ export const VERSO_16C = [
   },
 ];
 
+// Black-Scholes: só conceitos, sem exemplos executáveis. Itens citam os programas detalhados da ANBIMA (v1.2, 2026).
+const doc = (id, title, text) => ({ id, title, text, ready: false, variants: [] });
+export const VERSO_BS = [
+  {
+    id: 'bs-op', tag: 'OPÇÃO', title: 'Call, put e quem é quem', note: 'ANBIMA: C-Pro I 1.9.4.1 a 1.9.4.3; C-Pro R 3.3.4.3.',
+    items: [
+      doc('bs-call', 'Call e put', 'Call é opção de compra; put é opção de venda, ao preço de exercício. A europeia só pode ser exercida no vencimento; a americana, a qualquer momento até lá.'),
+      doc('bs-partes', 'Titular e lançador', 'O titular compra a opção, paga o prêmio e tem o direito. O lançador vende, recebe o prêmio e assume a obrigação se o titular exercer.'),
+      doc('bs-money', 'Moneyness', 'Call dentro do dinheiro: ativo acima do exercício. Put dentro do dinheiro: ativo abaixo. Iguais: no dinheiro.'),
+    ],
+  },
+  {
+    id: 'bs-premio', tag: 'PRÊMIO', title: 'Valor e prêmio', note: 'ANBIMA: C-Pro I 1.9.4.4 e 1.9.4.4.1.',
+    items: [
+      doc('bs-valor', 'Intrínseco e tempo', 'Prêmio = valor intrínseco + valor no tempo. O intrínseco é o ganho de exercer agora (nunca negativo).'),
+      doc('bs-fatores', 'Cinco fatores', 'Preço à vista, preço de exercício, taxa de juros, prazo até o vencimento e volatilidade do ativo. Dividendos também pesam.'),
+    ],
+  },
+  {
+    id: 'bs-modelo', tag: 'MODELO', title: 'Black & Scholes', note: 'ANBIMA: C-Pro I 1.9.4.4.3 (conceito do modelo).',
+    items: [
+      doc('bs-ideia', 'A ideia', 'Dá o preço teórico de uma opção europeia supondo volatilidade e juros constantes, preços que variam de forma contínua (lognormal) e nenhum custo de operação.'),
+      doc('bs-n', 'N(d1) e N(d2)', 'N é a probabilidade acumulada da normal padrão. N(d2) é a chance, no mundo neutro ao risco, de a call ser exercida. Sem dividendos, N(d1) é o delta da call.'),
+      doc('bs-taxa', 'Taxa contínua', 'A tela pede taxa contínua. A partir de uma taxa efetiva anual i: contínua = ln(1 + i). Exemplo: 10% efetivos são 9,53% contínuos.'),
+      doc('bs-gregas', 'Gregas', 'Medem a sensibilidade do prêmio, de forma aproximada, para mudanças pequenas. Delta: preço do ativo. Gama: variação do próprio delta. Vega: volatilidade. Teta: passagem do tempo. Rô: juros.'),
+    ],
+  },
+];
+
 // Guia do verso de cada perfil.
 // O grupo ALG só existe na Platinum.
 // Na Platinum o GTO tem 3 dígitos (400 linhas): os exemplos de programa ganham um zero (GTO 04 → GTO 004).
@@ -258,6 +287,7 @@ export const VERSO_BY_PROFILE = {
   '12c': { sections: VERSO.filter((g) => g.id !== 'alg'), sigma: SIGMA_MAP },
   '12cp': { sections: forPlatinum(VERSO), sigma: SIGMA_MAP },
   '16c': { sections: VERSO_16C, sigma: [] },
+  bs: { sections: VERSO_BS, sigma: [], hint: 'Conceitos para estudo. Os itens citados são dos programas detalhados da ANBIMA, versão 1.2 (2026).' },
 };
 
 // Uma variante pode depender da gravação do programa: `pre` é o rótulo de outra variante do mesmo exemplo,
