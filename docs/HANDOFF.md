@@ -106,7 +106,7 @@ Perfil `bs` (`kind: 'form'`, sem teclado): `blackscholes.js` (cálculo), `engine
 ## Próximo passo
 **Marcas e temas (feito):** Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Gold" / "Platinum" grande e "Calc 12c" pequeno embaixo. Em Configurações o tema da placa do próprio modelo se chama **Padrão** (dourada na clássica, prateada na Platinum) e o outro é **Retro**; no modo desenvolvedor a lista também mostra a placa da outra marca ("Platinum" na clássica, "Gold" na Platinum). Lista de modelos: "Calc 12c Gold", "Calc 12c Platinum", "Calc 16c Dev" (marca da 16C: **Dev** grande e "Calc 16c" pequeno embaixo; combinar com tema próprio escuro, f laranja e g azul).
 
-**Próxima etapa: V3.3 (HP-10C e 11C).** As pendências conhecidas da 16C seguem em aberto.
+**Próxima etapa: V3.3 (HP-10C e 11C).** Plano em `docs/superpowers/plans/2026-11-27-v3.3-hp10c-11c.md` (aprovado em 26/11; começar pela Tarefa 1, no branch `v3.3`). As pendências conhecidas da 16C seguem em aberto.
 
 V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma conversa nova. Ela será o 2º perfil: registrar em `profiles.js` com mapa de teclas próprio (sem `modes` ALG, `indicators` próprios), engine de inteiros e verso próprio. Prompt curto sugerido: "Projeto Calc 12c: https://github.com/vavastack/calc12c. Leia CLAUDE.md, docs/HANDOFF.md, docs/HISTORICO.md e docs/CALCULADORAS.md. Depois execute a V3.1 (HP-16C) conforme o plano da V3 no HANDOFF. Responda em português."
 
@@ -121,6 +121,8 @@ V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma convers
 - 2026-11-22: integração com o Pista Financeira fora do escopo.
 - 2026-11-22: a Calc RPN é um produto. No Escritório MW entra só como visualizador de vendas (divisão Vendas); o Escritório não lê o GitHub nem o código.
 - 2026-11-22: revisão de fechamento unificada (Opus + Codex somente leitura), sem pedido manual.
+
+- 2026-11-26: plano da V3.3 aprovado, com as 4 decisões: baixar os manuais da 10C e 11C para `F:\Wanderson\Projetos\_referencias\calc-rpn\`; limite do build em 700.000 bytes; um commit por tarefa no branch local `v3.3`, push na `main` só com novo OK; nomes "Calc 10c" e "Calc 11c" com cores próprias no Retro. Execução em 27/11, por esta forma: a própria sessão executa, com revisão Opus + Codex no fim.
 
 ## Elos com outros projetos
 - Métricas de venda da Calc RPN (dono: Calc RPN; consumidor: Escritório MW): contrato de dados a definir (vendas, receita, acessos), versionado. Hoje sem dado de venda.
