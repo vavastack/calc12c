@@ -126,8 +126,10 @@ V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma convers
 
 ## Não conferido
 - Etapa 4 da 16C não conferida em aparelho real nem no celular.
-- Teste `tests/ui/reflex.spec.js` (permissão de movimento negada) falhou 1 vez em 5 rodadas e passou nas seguintes: instável.
+- Instalação do app depois da mudança no manifest embutido: conferida só no Chromium de teste (sem erros), não no celular.
+- Testes de tempo instáveis em `tests/ui`: `reflex.spec.js` (linhas 44 e 90) e `glow.spec.js` (linha 21) falham de vez em quando e passam ao repetir.
 
 ## Registro (últimas 10 entradas)
+- 2026-11-26 | interativo | tamanho do build: 589.346 → 516.369 bytes (manifest sem base64 duplo e sem CR); limite do teste segue 600.000 e o Wanderson admite aumentar para as próximas calculadoras | consumo: n/a
 - 2026-11-26 | interativo | Playwright instalado (autorizado); 2 testes de interface consertados; 16C etapa 4; revisão Opus + Codex (docs/revisoes/2026-11-26-v3.1-etapa4.md); commit e push autorizados | consumo: manual lido por trechos; 1 revisão
 - 2026-11-22 | chat | escopo redefinido, padrão MW aplicado (CLAUDE.md e seções do HANDOFF) | consumo: n/a

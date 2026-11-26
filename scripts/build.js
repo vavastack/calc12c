@@ -10,7 +10,8 @@ const UI = ROOT + 'src/ui/';
 const DIST = ROOT + 'dist/';
 const version = JSON.parse(readFileSync(ROOT + 'package.json', 'utf8')).version;
 const name = `calc12c-v${version}.html`;
-const read = (p) => readFileSync(p, 'utf8');
+// no Windows o git entrega CRLF: normaliza para o arquivo sair igual (e menor) em qualquer sistema
+const read = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 
 // ---- junta os módulos ES num só script (sem bundler) ----
 const IMPORT = /^import\s+\{([^}]+)\}\s+from\s+'([^']+)';?[ \t]*$/gm;
@@ -51,7 +52,8 @@ manifest.icons = [
   { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
   { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
 ];
-const manifestUrl = 'data:application/manifest+json;base64,' + Buffer.from(JSON.stringify(manifest)).toString('base64');
+// URL com escape só do necessário: os ícones já estão em base64 e codificar tudo de novo inflava o arquivo em um terço
+const manifestUrl = 'data:application/manifest+json,' + encodeURI(JSON.stringify(manifest)).replace(/#/g, '%23').replace(/&/g, '%26');
 
 // ---- HTML ----
 let html = read(UI + 'index.html');

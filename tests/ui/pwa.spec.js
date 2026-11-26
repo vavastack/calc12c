@@ -70,6 +70,27 @@ test('build: gera dist/calc12c-v0.1.0.html único, sem módulos externos nem red
   assert.ok(statSync(DIST).size < 600_000, 'arquivo grande demais');
 });
 
+test('build: o Chromium lê o manifest embutido sem erros, com os ícones de 192 e 512', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(server.url + '/dist/calc12c-v0.1.0.html');
+  const cdp = await ctx.newCDPSession(page);
+  const { errors, data } = await cdp.send('Page.getAppManifest');
+  assert.deepEqual(errors, []);
+  const m = JSON.parse(data);
+  const base = JSON.parse(readFileSync(ROOT + 'src/ui/manifest.webmanifest', 'utf8'));
+  for (const k of ['name', 'short_name', 'description', 'lang', 'display', 'orientation', 'background_color', 'theme_color']) assert.equal(m[k], base[k], k);
+  assert.deepEqual(m.icons.map((i) => i.sizes), ['192x192', '512x512']);
+  for (const [i, f] of [[0, 'icon-192.png'], [1, 'icon-512.png']]) assert.equal(m.icons[i].src, 'data:image/png;base64,' + readFileSync(ROOT + 'src/ui/' + f).toString('base64'));
+  await ctx.close();
+});
+
+test('build: nada é codificado em base64 duas vezes e o arquivo não leva quebras de linha do Windows', () => {
+  const html = readFileSync(DIST, 'utf8');
+  assert.ok(!html.includes('data:application/manifest+json;base64,'), 'manifest em base64 por cima dos ícones em base64');
+  assert.ok(!html.includes('\r'), 'sobrou CR no arquivo gerado');
+});
+
 test('arquivo gerado abre por file:// e passa o cenário do financiamento, sem usar a rede', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
