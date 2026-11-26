@@ -110,7 +110,7 @@ test('arquivo gerado abre por file:// e calcula na 16C (inteiros de 64 bits, sem
   await page.goto(pathToFileURL(DIST).href);
   await page.waitForFunction(() => window.calc12c);
   await page.evaluate(() => window.calc12c.setProfile('16c'));
-  await tap(page, '2 5 5 hex');
+  await tap(page, 'dec 2 5 5 hex');
   assert.equal(await digits(page), 'FF h');
   await tap(page, 'dec 3 2 7 6 7 enter 2 times');
   assert.equal(await digits(page), '32766 d');

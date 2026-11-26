@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createEngine, restoreEngine } from '../../src/engine/engines.js';
 import { keyCode, lineDone, lineText, memInfo, runTest, MAX_LINES } from '../../src/engine/program16.js';
 
-const E = () => createEngine({ profile: '16c' });
+// a calculadora liga em HEX; os testes abaixo partem do decimal
+const E = () => run(createEngine({ profile: '16c' }), 'dec');
 function run(e, seq) {
   for (const tok of seq.split(/\s+/).filter(Boolean)) {
     if (/^[0-9A-F]+$/.test(tok)) for (const c of tok) e.press(/[0-9]/.test(c) ? c : 'd' + c.toLowerCase());
@@ -152,13 +153,13 @@ test('GSB I e GTO I usam I como rótulo', () => {
 
 test('B? e F? pulam a linha seguinte quando falsos', () => {
   const e = E();
-  prog(e, 'g gto 1 f 6 3 9 g gto 2 g 6 0 8');
-  run(e, '8 gto 1 rs'); // bit 3 de 8 está ligado: executa 9
+  prog(e, 'g gto 1 f 6 9');
+  run(e, '8 enter 3 gsb 1'); // bit 3 de 8 está ligado: executa 9
   assert.equal(e.state.stack.x, '9');
   const f = E();
-  prog(f, 'g gto 1 f 6 3 9');
-  run(f, '4 gto 1 rs'); // bit 3 de 4 desligado: pula o 9
-  assert.equal(f.state.stack.x, '4');
+  prog(f, 'g gto 1 f 6 9');
+  run(f, '4 enter 3 gsb 1'); // bit 3 de 4 desligado: pula o 9
+  assert.equal(f.state.stack.x, '3'); // o 9 foi pulado e a pilha ficou como estava
   const g = E();
   prog(g, 'g gto 1 g 6 2 9');
   run(g, '4 g 4 2 gto 1 rs'); // SF 2 e depois F? 2: executa 9
@@ -167,9 +168,9 @@ test('B? e F? pulam a linha seguinte quando falsos', () => {
 
 test('f MEM mostra linhas livres e registradores; códigos de erro do manual', () => {
   const e = run(E(), 'f 0');
-  assert.match(disp(e), /^p-00 r-101$/);
+  assert.match(disp(e), /^P-0 r-101$/);
   assert.equal(disp(run(E(), 'g 4 9')), 'Error 1'); // flag 9
-  assert.equal(disp(run(E(), '8 f sto f 4 8')), 'Error 2'); // bit 8 em 8 bits
+  assert.equal(disp(run(E(), '8 f sto 5 enter 8 f 4')), 'Error 2'); // bit 8 em 8 bits
   assert.equal(disp(run(E(), 'f enter 9')), 'Error 1'); // janela 9
 });
 
@@ -208,12 +209,6 @@ test('CHS não encerra a digitação em decimal; BSP apaga dígito', () => {
   assert.equal(disp(e).replace(',', '.'), '-52');
   run(e, 'bsp');
   assert.equal(disp(e), '-5');
-});
-
-test('HEX/DEC/OCT/BIN voltam ao inteiro truncando o decimal (e o resto da pilha zera)', () => {
-  assert.equal(disp(FL('f rcl 2 3 dot 7 dec')), '3 d');
-  assert.equal(disp(FL('f rcl 2 3 dot 7 chs dec')), '-3 d');
-  assert.equal(disp(FL('f rcl 2 255 hex')), 'FF h');
 });
 
 test('STO/RCL em decimal e teste g x≤y comparam decimais', () => {

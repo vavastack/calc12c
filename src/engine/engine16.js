@@ -3,18 +3,19 @@
 // o padrão de bits de cada registrador. Etapa atual: teclado sem programação nem ponto flutuante.
 import { CalcError } from './errors.js';
 import { getProfile } from './profiles.js';
-import { F_MAX, floatToInt, formatFloat, intToFloat, round10 } from './float16.js';
+import { F_MAX, floatToPair, formatFloat, intToFloat, round10 } from './float16.js';
 import { labelKey, memInfo, MAX_LINES, MAX_RETURNS, MESSAGES_16C, isPrefix, lineDone, lineText, keyCode, runTest } from './program16.js';
 import { add, asr, digitsOf, div, inRange, isqrt, leftJustify, maskOf, mul, negate, popcount, range, rmd, rotLeft, rotRight, shiftLeft, shiftRight, sub, toRaw, toSigned } from './intmath.js';
 
 const VERSION = 1;
 const MAX_TAPE = 200;
-const WIN = { hex: 8, dec: 8, oct: 8, bin: 16 }; // dígitos por janela do visor
+const WIN = 8; // dígitos por janela do visor, em qualquer base (manual, p. 33)
 const LETTER = { hex: 'h', dec: 'd', oct: 'o', bin: 'b' };
 const RADIX = { hex: 16, dec: 10, oct: 8, bin: 2 };
 const CMP_CODE = { 2: '2', 1: '1', u: '0' };
 const bad = () => new Error('estado salvo inválido');
-const arg = (m) => new CalcError(3, m);
+const FLOAT_WS = 56; // o modo decimal fixa a palavra em 56 bits (p. 57)
+const IDX_WS = 68; // o registrador I tem sempre 68 bits (p. 63)
 const err16 = (code) => new CalcError(code, MESSAGES_16C[code]);
 const MAX_RUN = 200000; // passos por execução: evita travar a tela num laço infinito
 const TEST_KEYS = ['1', '2', '3', 'minus', '0', 'dot', 'chs', 'plus'];
@@ -28,14 +29,14 @@ export class Engine16 {
     this.mode = 'rpn';
     this.ws = 16;
     this.cmp = '2'; // '2' | '1' | 'u'
-    this.base = 'dec';
+    this.base = 'hex'; // padrão de fábrica: HEX, complemento de 2, 16 bits (p. 20)
     this.st = { x: 0n, y: 0n, z: 0n, t: 0n, l: 0n };
     this.flags = [false, false, false, false, false, false]; // flags 0 a 5 (4 = C, 5 = G)
     this.regs = new Array(getProfile(this.profile).regCount).fill(0n);
     this.entry = null; // dígitos sendo digitados (texto) ou null
     this.lift = true;
     this.shift = null;
-    this.pending = null; // 'sto' | 'rcl' | 'sto.' | 'rcl.' | 'sb' | 'cb' | 'sf' | 'cf' | 'window'
+    this.pending = null; // 'sto' | 'rcl' | 'sto.' | 'rcl.' | 'sf' | 'cf' | 'window' e os de programa
     this.window = 0;
     this.temp = null; // texto temporário (SHOW, STATUS) até a próxima tecla
     this.error = null;
@@ -65,7 +66,7 @@ export class Engine16 {
   get state() {
     const { x, y, z, t, l } = this.st;
     const fl = this.fmode !== null;
-    const text = (v) => this._valText(v, 0);
+    const text = (v) => this._valText(v & maskOf(this.ws), 0);
     const ftext = (v) => formatFloat(v, this.fmode, this.locale);
     const f = this.fst;
     return {
@@ -210,6 +211,7 @@ export class Engine16 {
   _execLine(line) {
     this.shift = null;
     this.pending = null;
+    if (line[0] === 'f' && ['4', '5', '6'].includes(line[1]) && line.length > 2) return this._oldBitLine(line);
     for (const k of line) this._pressRaw(k);
   }
 
@@ -261,21 +263,27 @@ export class Engine16 {
     if (shift === 'f' && id === 'rdown') { this.pc = 0; this.ret = []; return true; }
     if (this.fmode !== null && shift === 'f' && (id === 'gto' || id === 'gsb' || id === '6')) return true; // sem efeito em decimal
     if (shift === 'f' && id === 'rcl') { this._commit(); this.pending = 'float'; return true; }
-    if (shift === 'f' && id === 'gto') { this._commit(); [this.st.x, this.idx] = [this.idx, this.st.x]; this.lift = true; this._record('x≷I'); return true; }
+    if (shift === 'f' && id === 'gto') {
+      this._commit();
+      [this.st.x, this.idx] = [this._fromIdx(), this._toIdx(this.st.x)];
+      this.lift = true;
+      this._record('x≷I');
+      return true;
+    }
     if (shift === 'f' && id === 'gsb') {
       this._commit();
       const n = this._indirect();
-      [this.st.x, this.regs[n]] = [this.regs[n], this.st.x];
+      [this.st.x, this.regs[n]] = [this._reg(n), this.st.x];
       this.lift = true;
       this._record('x≷(i)');
       return true;
     }
-    if (shift === 'f' && id === '6') { this._commit(); this.pending = 'btest'; return true; }
+    if (shift === 'f' && id === '6') { this._bitTest(); return true; }
     if (shift === 'g' && id === '6') { this._commit(); this.pending = 'ftest'; return true; }
     if (shift === 'f' && id === '0') {
       this._commit();
       const { b, r } = memInfo(this.prog.length, this.ws);
-      this.temp = `p-${String(b).padStart(2, '0')} r-${String(r).padStart(2, '0')}`;
+      this.temp = `P-${b} r-${String(r).padStart(3, '0')}`;
       return true;
     }
     if (shift !== 'g') return false;
@@ -283,8 +291,9 @@ export class Engine16 {
     if (id === 'gto') { this._commit(); this.pending = 'lbl'; return true; }
     if (id === 'hex' || id === 'dec') {
       this._commit();
-      this.idx = (this.idx + (id === 'hex' ? maskOf(this.ws) : 1n)) & maskOf(this.ws);
-      if (this.idx === 0n) this._skip();
+      const next = toSigned(this.idx, IDX_WS, this.cmp) + (id === 'hex' ? -1n : 1n);
+      this.idx = toRaw(next, IDX_WS, this.cmp);
+      if (next === 0n) this._skip();
       return true;
     }
     if (id === 'rs') { this._commit(); this.prgm = true; this.rec = []; return true; }
@@ -310,15 +319,18 @@ export class Engine16 {
       this.flags[5] = r.g;
       this.fent = null;
       this.lift = true;
+      this.ws = FLOAT_WS;
+      // os registradores ficam intactos (p. 56): quem lê é que corta à palavra
+      for (const k of ['x', 'y', 'z', 't', 'l']) this.st[k] &= maskOf(FLOAT_WS);
     }
     this.fmode = n;
   }
 
   _toInt(base) {
     this._fcommit();
-    const r = floatToInt(this.fst.x, this.ws, this.cmp);
-    this.st = { x: r.raw, y: 0n, z: 0n, t: 0n, l: 0n };
-    this.flags[5] = r.g;
+    const p = floatToPair(this.fst.x);
+    const raw = (v) => toRaw(this.cmp === 'u' && v < 0n ? -v : v, this.ws, this.cmp);
+    this.st = { x: raw(p.x), y: raw(p.y), z: 0n, t: 0n, l: 0n };
     this.fmode = null;
     this.fent = null;
     this.base = base;
@@ -326,9 +338,7 @@ export class Engine16 {
   }
 
   _fround(v) {
-    const r = round10(v);
-    this.flags[5] = r.g;
-    return r.v;
+    return round10(v).v;
   }
 
   _fentryValue() {
@@ -436,8 +446,10 @@ export class Engine16 {
           this._fcommit();
           if (id === 'divide' && f.x === 0) throw new CalcError(0);
           const r = { plus: f.y + f.x, minus: f.y - f.x, times: f.y * f.x, divide: f.y / f.x }[id];
+          const out = round10(r);
+          this.flags[5] = out.g; // no decimal, das operações, só estas quatro mexem no flag 5 (p. 61)
           f.l = f.x;
-          f.x = this._fround(r);
+          f.x = out.v;
           f.y = f.z;
           f.z = f.t;
           this.lift = true;
@@ -451,8 +463,19 @@ export class Engine16 {
       if (this.fent.e === null) this.fent.e = '';
       return this._fsync();
     }
+    if (shift === 'f') {
+      if (id === '1' || id === '2' || id === '3') this.cmp = id === '3' ? 'u' : id; // complemento segue ativo (p. 58)
+      else if (id === 'dot') this._status();
+      else if (id === 'xy') this._clearRegs();
+      return;
+    }
     if (shift === 'g') {
       switch (id) {
+        case '4': // SF
+        case '5': // CF
+          this._fcommit();
+          this.pending = id === '4' ? 'sf' : 'cf';
+          return;
         case 'bin': // 1/x
         case 'oct': { // √x
           this._fcommit();
@@ -497,8 +520,23 @@ export class Engine16 {
 
   // Registrador apontado por I (o valor de I como número sem sinal).
   _indirect() {
-    if (this.idx >= BigInt(this.regs.length)) throw err16(3);
-    return Number(this.idx);
+    const sv = toSigned(this.idx, IDX_WS, this.cmp);
+    const n = sv < 0n ? -sv : sv; // vale o valor absoluto (p. 69)
+    if (n >= BigInt(this.regs.length)) throw err16(3);
+    return Number(n);
+  }
+
+  // O registrador I tem 68 bits: guarda o mesmo número de X e, na volta, perde os bits que não cabem (p. 68).
+  _toIdx(raw) {
+    return toRaw(toSigned(raw, this.ws, this.cmp), IDX_WS, this.cmp);
+  }
+
+  _fromIdx() {
+    return this.idx & maskOf(this.ws);
+  }
+
+  _reg(n) {
+    return this.regs[n] & maskOf(this.ws);
   }
 
   takePauses() {
@@ -575,8 +613,8 @@ export class Engine16 {
   }
 
   _flags(r) {
-    this.flags[4] = r.c;
-    this.flags[5] = r.g;
+    if (r.c !== undefined) this.flags[4] = r.c;
+    if (r.g !== undefined) this.flags[5] = r.g;
   }
 
   // Operação de dois números (Y op X): o resultado fica em X e a pilha desce.
@@ -714,7 +752,7 @@ export class Engine16 {
       case 'df': return this._rotN(false, false, 'RRn');
       case '7': return this._maskOp(true);
       case '8': return this._maskOp(false);
-      case '9': return this._binary(rmd, 'RMD');
+      case '9': return this._binary(rmd, 'RMD', false);
       case 'divide': return this._binary((y, x) => ({ raw: y ^ x }), 'XOR', false);
       case 'times': return this._binary((y, x) => ({ raw: y & x }), 'AND', false);
       case 'plus': return this._binary((y, x) => ({ raw: y | x }), 'OR', false);
@@ -729,33 +767,87 @@ export class Engine16 {
       case '1': this.cmp = '1'; return;
       case '2': this.cmp = '2'; return;
       case '3': this.cmp = 'u'; return;
-      case '4': this.pending = 'sb'; return this._commit();
-      case '5': this.pending = 'cb'; return this._commit();
       case 'sto': return this._wsize();
       case 'enter': this._commit(); this.pending = 'window'; return;
       case 'dot':
         this._commit();
-        this.temp = `${CMP_CODE[this.cmp]}-${this.ws}-${[3, 2, 1, 0].map((n) => (this.flags[n] ? 1 : 0)).join('')}`;
+        this._status();
         return;
+      case '4': return this._setBit(true);
+      case '5': return this._setBit(false);
       case 'xy': // CLEAR REG
-        this.regs.fill(0n);
+        this._clearRegs();
         return;
       // CLEAR PRGM, CLEAR PREFIX: nada a fazer; demais: fora desta etapa
     }
   }
 
+  _status() {
+    this.temp = `${CMP_CODE[this.cmp]}-${this.ws}-${[3, 2, 1, 0].map((n) => (this.flags[n] ? 1 : 0)).join('')}`;
+  }
+
+  _clearRegs() {
+    this.regs.fill(0n);
+    this.fregs.clear();
+  }
+
+  // Grandeza de X lida conforme o complemento: é o argumento de WSIZE, máscaras, rotações e bits.
+  _magnitude(max) {
+    const sv = toSigned(this.st.x, this.ws, this.cmp);
+    const n = sv < 0n ? -sv : sv;
+    if (n > BigInt(max)) throw err16(2);
+    return Number(n);
+  }
+
   _wsize() {
     this._commit();
     const s = this.st;
-    let n = Number(s.x);
-    if (s.x > 64n) n = 99;
-    if (n === 0) n = 64;
-    if (n > 64) throw arg('Tamanho de palavra inválido');
+    const n = this._magnitude(64) || 64;
+    s.l = s.x;
+    s.x = s.y; // a pilha desce depois do WSIZE (p. 32)
+    this._drop();
     this.ws = n;
     const m = maskOf(n);
     for (const k of ['x', 'y', 'z', 't', 'l']) s[k] &= m;
     this.regs = this.regs.map((r) => r & m);
     this.lift = true;
+  }
+
+  // SB e CB: a palavra está em Y e o número do bit em X; a pilha desce (p. 50).
+  _setBit(on) {
+    this._commit();
+    const s = this.st;
+    const bit = 1n << BigInt(this._magnitude(this.ws - 1));
+    s.l = s.x;
+    s.x = on ? s.y | bit : s.y & ~bit;
+    this._drop();
+    this.lift = true;
+    this._record(on ? 'SB' : 'CB');
+  }
+
+  // Linhas gravadas antes da etapa 4: o número do bit vinha na própria linha e a operação agia em X.
+  _oldBitLine([, op, ...rest]) {
+    if (this.fmode !== null) return;
+    this._commit();
+    const n = parseInt(digitOf(rest[rest.length - 1]) ?? '0', 16) + (rest[0] === 'dot' ? 16 : 0);
+    if (n >= this.ws) throw err16(2);
+    const bit = 1n << BigInt(n);
+    if (op === '6') {
+      if (!(this.st.x & bit)) this._skip();
+      return;
+    }
+    this.st.x = op === '4' ? this.st.x | bit : this.st.x & ~bit;
+    this.lift = true;
+    this._record(op === '4' ? 'SB' : 'CB');
+  }
+
+  // B?: palavra em Y e número do bit em X, como SB e CB; bit limpo pula a próxima linha do programa.
+  _bitTest() {
+    this._commit();
+    const s = this.st;
+    const set = ((s.y >> BigInt(this._magnitude(this.ws - 1))) & 1n) === 1n;
+    // como os outros testes condicionais, não mexe na pilha (o manual só cita a descida para SB e CB)
+    if (!set) this._skip();
   }
 
   _shiftOp(fn, label) {
@@ -785,7 +877,7 @@ export class Engine16 {
   _rotN(left, carry, label) {
     this._commit();
     const s = this.st;
-    const n = s.x > 255n ? 255 : Number(s.x);
+    const n = this._magnitude(carry ? this.ws + 1 : this.ws);
     let v = s.y;
     let c = this.flags[4];
     for (let i = 0; i < n; i++) {
@@ -804,8 +896,7 @@ export class Engine16 {
   _maskOp(left) {
     this._commit();
     const s = this.st;
-    if (s.x > BigInt(this.ws)) throw err16(2);
-    const n = Number(s.x);
+    const n = this._magnitude(this.ws);
     const low = (1n << BigInt(n)) - 1n;
     s.l = s.x;
     s.x = left ? low << BigInt(this.ws - n) : low;
@@ -826,8 +917,7 @@ export class Engine16 {
       case 'df': return this._rotN(false, true, 'RRCn');
       case '7': return this._unary((x) => ({ raw: BigInt(popcount(x)) }), '#B', '');
       case '8': return this._unary((x, ws, cmp) => this._abs(x, ws, cmp), 'ABS', 'g');
-      case 'oct': return this._unary((x, ws, cmp) => this._sqrt(x, ws, cmp), '√x');
-      case 'bin': return this._unary((x, ws, cmp) => this._recip(x, ws, cmp), '1/x');
+      case 'oct': return this._unary((x, ws, cmp) => this._sqrt(x, ws, cmp), '√x', 'c'); // 1/x só existe no decimal
       case '4': this._commit(); this.pending = 'sf'; return;
       case '5': this._commit(); this.pending = 'cf'; return;
       case 'times': return this._dblMul();
@@ -864,15 +954,7 @@ export class Engine16 {
     const sv = toSigned(x, ws, cmp);
     if (sv < 0n) return null; // raiz de negativo: Error 0
     const r = isqrt(sv);
-    return { raw: r, c: r * r !== sv, g: false };
-  }
-
-  _recip(x, ws, cmp) {
-    const sv = toSigned(x, ws, cmp);
-    if (sv === 0n) return null;
-    const one = 1n;
-    const q = one / sv; // trunca: só ±1 dá diferente de zero
-    return { raw: toRaw(q, ws, cmp), c: one % sv !== 0n, g: false };
+    return { raw: r, c: r * r !== sv };
   }
 
   _leftJustify() {
@@ -887,40 +969,38 @@ export class Engine16 {
     this._record('LJ');
   }
 
-  // Multiplicação e divisão de precisão dupla: o par Y:X (ou Z:Y) guarda um número de 2·ws bits.
-  _dbl(hi, lo) {
-    const w = BigInt(this.ws);
-    const v = (hi << w) | lo;
-    return this.cmp === 'u' ? v : BigInt.asIntN(this.ws * 2, v);
-  }
-
+  // Precisão dupla: o par (alto, baixo) é um número de 2·ws bits no complemento em uso (p. 52 a 54).
   _dblMul() {
     this._commit();
     const s = this.st;
     const p = toSigned(s.y, this.ws, this.cmp) * toSigned(s.x, this.ws, this.cmp);
-    const u = BigInt.asUintN(this.ws * 2, p);
+    const u = toRaw(p, this.ws * 2, this.cmp);
     s.l = s.x;
-    s.x = u & maskOf(this.ws);
-    s.y = u >> BigInt(this.ws);
+    s.x = u >> BigInt(this.ws); // bits altos em X
+    s.y = u & maskOf(this.ws); // bits baixos em Y
     this.flags[5] = false;
     this.lift = true;
     this._record('DBL×');
   }
 
+  // Dividendo: parte alta em Y, parte baixa em Z; divisor em X. A pilha desce duas casas.
   _dblDiv(remainder) {
     this._commit();
     const s = this.st;
     const sx = toSigned(s.x, this.ws, this.cmp);
     if (sx === 0n) throw new CalcError(0);
-    const n = this._dbl(s.z, s.y);
-    const r = remainder ? n % sx : n / sx;
-    const ok = inRange(r, this.ws, this.cmp);
+    const n = toSigned((s.y << BigInt(this.ws)) | s.z, this.ws * 2, this.cmp);
+    const q = n / sx;
+    // o quociente tem de caber numa palavra (DBL÷) ou em 64 bits (DBLR)
+    if (!inRange(q, remainder ? 64 : this.ws, this.cmp)) throw new CalcError(0);
     s.l = s.x;
-    s.x = ok ? toRaw(r, this.ws, this.cmp) : BigInt.asUintN(this.ws, r);
+    s.x = toRaw(remainder ? n % sx : q, this.ws, this.cmp);
     s.y = s.t;
     s.z = s.t;
-    this.flags[5] = !ok;
-    this.flags[4] = !remainder && n % sx !== 0n;
+    if (!remainder) {
+      this.flags[4] = n % sx !== 0n;
+      this.flags[5] = false;
+    }
     this.lift = true;
     this._record(remainder ? 'DBLR' : 'DBL÷');
   }
@@ -978,12 +1058,12 @@ export class Engine16 {
         return;
       }
       if (id === 'sst' && !mode.endsWith('.')) {
-        if (mode === 'sto') { this.idx = s.x; this.lift = true; } else this._push(this.idx);
+        if (mode === 'sto') { this.idx = this._toIdx(s.x); this.lift = true; } else this._push(this._fromIdx());
         return;
       }
       if (id === 'rs' && !mode.endsWith('.')) {
         const n = this._indirect();
-        if (mode === 'sto') { this.regs[n] = s.x; this.lift = true; } else this._push(this.regs[n]);
+        if (mode === 'sto') { this.regs[n] = s.x; this.lift = true; } else this._push(this._reg(n));
         return;
       }
       if (d === null) return;
@@ -994,17 +1074,12 @@ export class Engine16 {
         this.fregs.delete(n);
         this.regs[n] = s.x;
         this.lift = true;
-      } else this._push(this.regs[n]);
+      } else this._push(this._reg(n));
       this._record(label);
       return;
     }
     if (d === null) return;
     const n = parseInt(d, 16);
-    if (mode === 'btest') {
-      if (n >= this.ws) throw err16(2);
-      if (!((s.x >> BigInt(n)) & 1n)) this._skip();
-      return;
-    }
     if (mode === 'ftest') {
       if (n > 5) throw err16(1);
       if (!this.flags[n]) this._skip();
@@ -1016,18 +1091,13 @@ export class Engine16 {
     } else if (mode === 'sf' || mode === 'cf') {
       if (n > 5) throw err16(1);
       this.flags[n] = mode === 'sf';
-    } else {
-      if (n >= this.ws) throw err16(2);
-      s.x = mode === 'sb' ? s.x | (1n << BigInt(n)) : s.x & ~(1n << BigInt(n));
-      this.lift = true;
-      this._record(mode === 'sb' ? `SB ${d}` : `CB ${d}`);
     }
   }
 
   // ---------- visor ----------
   _windowCount(raw) {
     const len = digitsOf(raw, this.ws, this.cmp, this.base, this.flags[3]).replace('-', '').length;
-    return Math.ceil(len / WIN[this.base]);
+    return Math.ceil(len / WIN);
   }
 
   // Texto de um valor na base (a atual, se não vier outra) e janela dadas; o fim do número é a janela 0.
@@ -1039,7 +1109,7 @@ export class Engine16 {
   _slice(full, window, base) {
     const neg = full.startsWith('-');
     const digits = neg ? full.slice(1) : full;
-    const size = WIN[base];
+    const size = WIN;
     const end = digits.length - window * size;
     const part = end <= 0 ? '0' : digits.slice(Math.max(0, end - size), end);
     return (neg && window === 0 ? '-' : '') + part + ' ' + LETTER[base];
@@ -1130,7 +1200,7 @@ export class Engine16 {
       entry: o.entry,
       lift: o.lift !== false,
       shift: o.shift,
-      pending: o.pending,
+      pending: ['sb', 'cb', 'btest'].includes(o.pending) ? null : o.pending, // versões antigas pediam o bit por dígito
       window: Number.isInteger(o.window) && o.window >= 0 && o.window < 8 ? o.window : 0,
       error: o.error && Number.isInteger(o.error.code) ? { code: o.error.code, message: String(o.error.message) } : null,
       tape: o.tape.filter((r) => r && typeof r.keys === 'string' && typeof r.text === 'string').map((r) => ({ keys: r.keys, label: String(r.label), value: String(r.value), text: r.text })),
@@ -1143,17 +1213,18 @@ export class Engine16 {
       e.pc = Number.isInteger(o.pc) && o.pc >= 0 && o.pc <= e.prog.length ? o.pc : 0;
       e.prgm = o.prgm === true;
       e.ret = Array.isArray(o.ret) ? o.ret.filter((n) => Number.isInteger(n) && n >= 0 && n <= e.prog.length).slice(0, MAX_RETURNS) : [];
-      e.idx = typeof o.idx === 'string' && /^[0-9]+$/.test(o.idx) ? big(o.idx, o.ws) : 0n;
+      e.idx = typeof o.idx === 'string' && /^[0-9]+$/.test(o.idx) ? big(o.idx, IDX_WS) : 0n;
     }
     const okF = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= F_MAX;
     if (o.fmode === 'sci' || (Number.isInteger(o.fmode) && o.fmode >= 0 && o.fmode <= 9)) {
       if (!o.fst || !['x', 'y', 'z', 't', 'l'].every((k) => okF(o.fst[k]))) throw bad();
       e.fmode = o.fmode;
+      e.ws = FLOAT_WS; // estados salvos antes da etapa 4 guardavam outra palavra no decimal
       e.fst = { x: o.fst.x, y: o.fst.y, z: o.fst.z, t: o.fst.t, l: o.fst.l };
     }
     if (Array.isArray(o.fregs)) for (const [n, v] of o.fregs) if (Number.isInteger(n) && n >= 0 && n < e.regs.length && okF(v)) e.fregs.set(n, v);
     for (const k of ['x', 'y', 'z', 't', 'l']) e.st[k] = big(o.st[k], o.ws);
-    o.regs.slice(0, e.regs.length).forEach((v, n) => { e.regs[n] = big(v, o.ws); });
+    o.regs.slice(0, e.regs.length).forEach((v, n) => { e.regs[n] = big(v, 64); }); // podem ser mais largos que a palavra atual
     return e;
   }
 }

@@ -17,7 +17,7 @@ export async function startServer() {
   const server = createServer(async (req, res) => {
     try {
       const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-      const file = join(ROOT, path.endsWith('/') ? path + 'index.html' : path);
+      const file = join(ROOT, /[/\\]$/.test(path) ? path + 'index.html' : path); // no Windows o normalize troca / por \
       if (!file.startsWith(ROOT)) throw new Error('fora da raiz');
       const body = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });

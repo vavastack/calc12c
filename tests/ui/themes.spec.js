@@ -127,6 +127,8 @@ test('configurações pela tela: escolher tema/modo/efeitos e vibração; a esco
   await p.locator('.settings select[name="mode"]').selectOption('claro');
   await p.locator('.settings input[name="reduce"]').check();
   await p.locator('.settings input[name="vibrate"]').check();
+  // a troca usa View Transitions e é aplicada no quadro seguinte
+  await p.waitForFunction(() => document.documentElement.dataset.reduce === 'true');
   assert.equal(await attr(p, 'data-theme'), 'moderno-claro');
   assert.equal(await attr(p, 'data-reduce'), 'true');
   assert.equal(await p.evaluate(() => window.calc12c.vibrate), true);

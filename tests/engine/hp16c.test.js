@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createEngine, restoreEngine } from '../../src/engine/engines.js';
 import { getProfile } from '../../src/engine/profiles.js';
 
-const E = () => createEngine({ profile: '16c' });
+// a calculadora liga em HEX; os testes abaixo partem do decimal
+const E = () => run(createEngine({ profile: '16c' }), 'dec');
 // Teclas: dígitos 0-9 e A-F (da..df) como caracteres; o resto, por id.
 function run(e, seq) {
   for (const tok of seq.split(/\s+/).filter(Boolean)) {
@@ -22,7 +23,7 @@ test('perfil 16c: motor de inteiros, só RPN, indicadores próprios', () => {
   assert.equal(createEngine({ profile: '12c' }).constructor.name, 'Engine');
 });
 
-test('liga em decimal, 16 bits, complemento de 2', () => {
+test('STATUS: 16 bits, complemento de 2, sem flags', () => {
   const e = E();
   assert.equal(disp(e), '0 d');
   run(e, 'f dot'); // STATUS
@@ -73,11 +74,12 @@ test('CHS: 50 vira −50; em HEX mostra o complemento (CE h com 8 bits)', () => 
 test('WSIZE: 0 = 64 bits; acima de 64 dá erro; o número é truncado', () => {
   const e = run(E(), '255 enter 4 f sto');
   assert.equal(e.state.ws, 4);
-  assert.equal(e.state.stack.y, '15'); // 255 cortado a 4 bits (cru, em decimal)
+  assert.equal(e.state.stack.x, '15'); // a pilha desce e 255 é cortado a 4 bits (cru, em decimal)
+  assert.equal(e.state.stack.lastX, '4');
   const z = run(E(), '0 f sto');
   assert.equal(z.state.ws, 64);
   const w = run(E(), '65 f sto');
-  assert.equal(disp(w), 'Error 3');
+  assert.equal(disp(w), 'Error 2');
 });
 
 test('manual p.41: 32767 × 2 em 16 bits dá 32766 com G', () => {
@@ -170,9 +172,9 @@ test('MASKL, MASKR, #B, LJ', () => {
 });
 
 test('SB, CB, B? e SF/CF', () => {
-  let e = run(E(), 'hex 0 f 4 3');
+  let e = run(E(), 'hex 0 enter 3 f 4');
   assert.equal(disp(e), '8 h');
-  e = run(e, 'f 5 3');
+  e = run(e, '3 f 5');
   assert.equal(disp(e), '0 h');
   e = run(E(), 'g 4 3');
   assert.equal(e.state.flags[3], true);
@@ -180,7 +182,7 @@ test('SB, CB, B? e SF/CF', () => {
   assert.equal(disp(e), '2-16-1000');
 });
 
-test('RMD, ABS, √x e 1/x', () => {
+test('RMD, ABS e √x', () => {
   let e = run(E(), '17 enter 5 f 9');
   assert.equal(disp(e), '2 d');
   e = run(E(), '5 chs g 8');

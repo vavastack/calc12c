@@ -50,9 +50,10 @@ export function add(y, x, ws, cmp) {
 export function sub(y, x, ws, cmp) {
   const m = maskOf(ws);
   if (cmp === '1') {
-    const r = add(y, m ^ x, ws, cmp);
+    const borrow = y < x;
+    const raw = (BigInt.asUintN(ws, y - x) - (borrow ? 1n : 0n)) & m; // o empréstimo tira 1 do resultado
     const sg = toSigned(y, ws, cmp) - toSigned(x, ws, cmp);
-    return { raw: r.raw, c: !r.c, g: !inRange(sg, ws, cmp) };
+    return { raw, c: borrow, g: !inRange(sg, ws, cmp) };
   }
   const raw = BigInt.asUintN(ws, y - x);
   const g = cmp === 'u' ? y < x : !inRange(toSigned(y, ws, cmp) - toSigned(x, ws, cmp), ws, cmp);
@@ -62,7 +63,7 @@ export function sub(y, x, ws, cmp) {
 export function mul(y, x, ws, cmp) {
   const p = toSigned(y, ws, cmp) * toSigned(x, ws, cmp);
   const ok = inRange(p, ws, cmp);
-  return { raw: ok ? toRaw(p, ws, cmp) : truncate(p, ws, cmp), c: false, g: !ok };
+  return { raw: ok ? toRaw(p, ws, cmp) : truncate(p, ws, cmp), g: !ok }; // × não mexe no carry
 }
 
 // Divisão inteira (trunca para zero). C = sobrou resto.
@@ -78,7 +79,7 @@ export function div(y, x, ws, cmp) {
 export function rmd(y, x, ws, cmp) {
   const sx = toSigned(x, ws, cmp);
   if (sx === 0n) return null;
-  return { raw: toRaw(toSigned(y, ws, cmp) % sx, ws, cmp), c: false, g: false };
+  return { raw: toRaw(toSigned(y, ws, cmp) % sx, ws, cmp) };
 }
 
 // CHS fora do decimal e em sem sinal: troca o número pelo complemento de 1 ou de 2.

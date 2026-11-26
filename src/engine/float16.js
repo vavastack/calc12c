@@ -1,6 +1,6 @@
 // Ponto flutuante decimal da HP-16C (f FLOAT): mantissa de 10 dígitos e expoente de 2 dígitos.
 // Os valores são números JS arredondados a 10 dígitos significativos depois de cada operação.
-import { range, toRaw, toSigned } from './intmath.js';
+import { toSigned } from './intmath.js';
 
 export const F_MAX = 9.999999999e99;
 
@@ -30,12 +30,13 @@ export function intToFloat(xRaw, yRaw, ws, cmp) {
   return round10(y === 0 ? 0 : y * 2 ** x);
 }
 
-// Decimal → inteiro: trunca para zero; fora da faixa do tamanho de palavra fica no extremo (g = true).
-export function floatToInt(v, ws, cmp) {
-  const [lo, hi] = range(ws, cmp);
-  let t = BigInt(Math.trunc(v));
-  let g = false;
-  if (t > hi) { t = hi; g = true; }
-  if (t < lo) { t = lo; g = true; }
-  return { raw: toRaw(t, ws, cmp), g };
+// Decimal → inteiro (p. 59): v = y × 2^x, com a mantissa y arredondada a 32 bits (2^31 ≤ |y| < 2^32).
+export function floatToPair(v) {
+  if (v === 0) return { y: 0n, x: 0n };
+  const a = Math.abs(v);
+  let x = Math.floor(Math.log2(a)) - 31;
+  if (a / 2 ** x < 2 ** 31) x -= 1; // o log2 pode arredondar para cima
+  let y = Math.round(a / 2 ** x);
+  if (y >= 2 ** 32) { y = 2 ** 31; x += 1; }
+  return { y: BigInt(v < 0 ? -y : y), x: BigInt(x) };
 }

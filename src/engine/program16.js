@@ -8,7 +8,7 @@ export const MAX_RETURNS = 4; // sub-rotinas aninhadas (a 5ª dá Error 5)
 export const MESSAGES_16C = {
   0: 'Operação matemática inválida',
   1: 'Flag, janela ou dígito fora da faixa',
-  2: 'Número de bit fora da faixa',
+  2: 'Número de bit ou tamanho de palavra fora da faixa',
   3: 'Registrador inexistente',
   4: 'Rótulo ou linha inexistente (ou memória cheia)',
   5: 'Sub-rotinas aninhadas demais (máximo 4)',
@@ -29,7 +29,8 @@ export const isPrefix = (id) => id === 'f' || id === 'g';
 export const digitKey = (id) => /^[0-9]$/.test(id) || /^d[a-f]$/.test(id);
 export const labelKey = (n) => (n < 10 ? String(n) : 'd' + 'abcdef'[n - 10]);
 
-// A linha já está completa? (STO e RCL pedem registrador; GSB/GTO/LBL pedem rótulo; SB, CB, SF, CF, B?, F?, WINDOW, FLOAT pedem dígito)
+// A linha já está completa? (STO e RCL pedem registrador; GSB/GTO/LBL pedem rótulo; SF, CF, F?, WINDOW, FLOAT pedem dígito;
+// SB, CB e B? pegam o número do bit em X)
 export function lineDone(rec) {
   const pre = isPrefix(rec[0]) ? rec[0] : null;
   const k = pre ? rec[1] : rec[0];
@@ -41,10 +42,6 @@ export function lineDone(rec) {
   }
   if (!pre && (k === 'gsb' || k === 'gto')) return rest.length >= 1;
   if (pre === 'g' && (k === 'gto' || k === '4' || k === '5' || k === '6')) return rest.length >= 1;
-  if (pre === 'f' && (k === '4' || k === '5' || k === '6')) {
-    if (rest.length === 0) return false;
-    return rest[0] === 'dot' ? rest.length >= 2 : true;
-  }
   if (pre === 'f' && k === 'enter') return rest.length >= 1;
   if (pre === 'f' && k === 'rcl') return rest.length >= 1; // FLOAT n ou FLOAT . (científico)
   return true;

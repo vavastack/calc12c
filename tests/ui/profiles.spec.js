@@ -431,7 +431,7 @@ test('16C: selo, indicadores C e G, teclas A-F e rótulos f/g próprios', async 
   assert.equal(await p.locator('button.key[data-id="da"] .lf').innerText(), 'SL');
   assert.equal(await p.locator('button.key[data-id="da"] .lg').innerText(), 'LJ');
   assert.equal(await p.locator('button.key[data-id="hex"] .lf').innerText(), 'SHOW');
-  assert.equal(await digits(p), '0 d');
+  assert.equal(await digits(p), '0 h'); // liga em HEX
   assert.deepEqual(app.errors, []);
   await app.close();
 });
@@ -440,7 +440,7 @@ test('16C pela tela: 255 HEX → FF h; 32767 × 2 acende G; 66 ÷ 7 acende C', a
   const app = await openApp(browser, server.url);
   const p = app.page;
   await hp16(p);
-  await tap(p, '2 5 5 hex');
+  await tap(p, 'dec 2 5 5 hex');
   assert.equal(await digits(p), 'FF h');
   await tap(p, 'dec 3 2 7 6 7 enter 2 times');
   assert.equal(await digits(p), '32766 d');
@@ -457,7 +457,7 @@ test('16C: a gaveta mostra a pilha na base atual e 32 registradores, sem n/i/PV/
   const app = await openApp(browser, server.url);
   const p = app.page;
   await hp16(p);
-  await tap(p, '2 5 5 hex');
+  await tap(p, 'dec 2 5 5 hex');
   await tap(p, 'enter');
   assert.equal(await p.locator('.card').count(), 0);
   assert.equal(await p.locator('.reg').count(), 32);
