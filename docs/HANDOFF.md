@@ -58,11 +58,13 @@ Critério de pronto: testes verdes e resultados idênticos aos da HP 12C real qu
 - **V3.5 — Manual próprio da Calc 12c (pedido do Wanderson):** ao final da V3 e antes da integração. Conteúdo: manual de uso com referência às versões (V1, V1.1, V1.1.1, V2, V2.1, V1.2, V3.x), guia de programação da calculadora (PRGM) e guia do código (arquitetura, como o motor funciona, como acrescentar uma função, testes). Formato a definir (doc editável + PDF). Depois dele, uma conversa de estudos para o Wanderson aprofundar no projeto e em projetos futuros.
 - **Integração com o Pista Financeira: FORA DO ESCOPO (decisão do Wanderson em 22/11/2026).** Não planejar, não propor e não implementar. O PWA continua separado.
 
-## Escopo e calendário (decidido em 22/11/2026)
-Execução dividida em dezembro e janeiro, 2 rodadas por semana (segunda e quinta, 11h19). Fim do projeto: janeiro/2027.
-- **Dezembro (rodadas de 03/12 a 31/12):** V3.1 etapa 4 (fechar a HP-16C: conferências e polimento) → V3.2 Black-Scholes → V3.3 HP-10C e 11C.
-- **Janeiro (rodadas de 04/01 a 28/01):** V3.4 HP-15C (em duas partes: complexos e matrizes; SOLVE e integração) → V3.5 manual (curto e depois o completo, em docs\MANUAL-CURTO.md e doc final) → encerramento e conferência geral.
-- Sem folga por item: se algo atrasar, registrar aqui e juntar passos; não cortar escopo sozinho, avisar o Wanderson em 1 linha.
+## Escopo e calendário (atualizado em 26/11/2026: 4 sessões até 11/12)
+V3.3 em 27/11. Depois, 4 sessões agendadas neste PC, às 10h. Tabela com pesos e regras em `docs/RODADAS-FINAIS.md`.
+- **30/11:** V3.4 HP-15C, parte 1 (base, complexos e matrizes).
+- **03/12:** V3.4 HP-15C, parte 2 (SOLVE, integração) e revisão.
+- **07/12:** os dois manuais.
+- **10/12:** pendências e encerramento (11/12 é a data limite).
+- O que atrasar passa para a sessão seguinte; não cortar escopo sozinho, avisar o Wanderson em 1 linha.
 
 ## V3.0 — perfis e modo ALG (feita em 05/11/2026)
 **Perfis (`src/engine/profiles.js`):** cada perfil tem `id`, `name` (título no topo), `model`, `keys` e `keyById` (mapa de teclas), `modes` (`['rpn','alg']` na 12C), `indicators` do visor e `brackets` (linhas de ligação). `registerProfile` / `getProfile` / `listProfiles` / `hasProfile`. Hoje há dois: `12c` (clássica: só RPN, tema Gold, 7 indicadores, sem rótulos RPN/ALG e g ( )) e `12cp` (Platinum: RPN e ALG, tema Platinum, 10 indicadores, rótulos f RPN/f ALG e g ( ) em `KEYS_PLATINUM`, título em duas linhas "Platinum" / "12c" via `title`). Um perfil novo é registrar um objeto desses (e dados de verso em `VERSO_BY_PROFILE`, em `verso-data.js`).
@@ -123,6 +125,12 @@ V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma convers
 - 2026-11-22: revisão de fechamento unificada (Opus + Codex somente leitura), sem pedido manual.
 
 - 2026-11-26: plano da V3.3 aprovado, com as 4 decisões: baixar os manuais da 10C e 11C para `F:\Wanderson\Projetos\_referencias\calc-rpn\`; limite do build em 700.000 bytes; um commit por tarefa no branch local `v3.3`, push na `main` só com novo OK; nomes "Calc 10c" e "Calc 11c" com cores próprias no Retro. Execução em 27/11, por esta forma: a própria sessão executa, com revisão Opus + Codex no fim.
+- 2026-11-26: o Wanderson pediu para atualizar a série de agendamentos com o novo escopo; o calendário de dezembro e janeiro foi redistribuído a partir da V3.4 (seção "Escopo e calendário"). Mesmos dias e horário.
+- 2026-11-26: o Wanderson pediu para eliminar a rotina e criar outra, porque o projeto está adiantado e deve terminar antes. Sem preferência de ritmo; adotado o recomendado: dias úteis às 10h a partir de 01/12. Vale sobre o calendário anterior do mesmo dia.
+- 2026-11-26: novo calendário pedido pelo Wanderson: HP-15C (duas partes e revisão) em dias seguidos, os manuais no mesmo dia, depois pendências e encerramento: 3 dias além de 27/11 (28, 29 e 30/11). Vale sobre os calendários anteriores.
+- 2026-11-26: o Wanderson pediu para dividir os pesos e alocar o plano até 11/12. Vale sobre os calendários anteriores (substitui o de 28 a 30/11).
+- 2026-11-26: o Wanderson pediu para não ter sessão todo dia: HP-15C em 2 partes, os manuais no mesmo dia, pendências junto do encerramento. Alocado em 30/11, 03/12, 07/12 e 10/12. Vale sobre os calendários anteriores.
+- 2026-11-26: autorizado baixar o manual da HP-15C. Salvo em `F:\Wanderson\Projetos\_referencias\calc-rpn\hp15c-ce-oh-en.pdf` (https://literature.hpcalc.org/official/hp15c-ce-oh-en.pdf, Collector's Edition Owner's Handbook, edição 3, fev/2023; 8.533.298 bytes). Onde a Collector's Edition diferir da HP-15C original, registrar em "Perguntas para o Wanderson".
 
 ## Elos com outros projetos
 - Métricas de venda da Calc RPN (dono: Calc RPN; consumidor: Escritório MW): contrato de dados a definir (vendas, receita, acessos), versionado. Hoje sem dado de venda.
@@ -137,6 +145,8 @@ V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma convers
 - Testes de tempo instáveis em `tests/ui`: `reflex.spec.js` (linha 44) e `glow.spec.js` (linha 21) falham de vez em quando e passam ao repetir (a falha perto da linha 90 do `reflex` foi corrigida na V3.2).
 
 ## Registro (últimas 10 entradas)
+- 2026-11-26 | interativo | rodadas finais agendadas: 4 sessões de 30/11 a 10/12 (docs/RODADAS-FINAIS.md); manual da 15C baixado (autorizado) | consumo: n/a
+- 2026-11-26 | interativo | calendário das rodadas redistribuído; rotina da nuvem desativada e substituída pela tarefa local `calc-rpn-rodadas` | consumo: Deck e 1 rotina lidos
 - 2026-11-26 | interativo | V3.2 Black-Scholes; revisão Codex + Opus (docs/revisoes/2026-11-26-v3.2.md); teste instável do brilho corrigido; commit e push autorizados pelo Wanderson | consumo: 2 buscas, 3 PDFs ANBIMA, 1 revisão
 - 2026-11-26 | interativo | tamanho do build: 589.346 → 516.369 bytes (manifest sem base64 duplo e sem CR); limite do teste segue 600.000 e o Wanderson admite aumentar para as próximas calculadoras | consumo: n/a
 - 2026-11-26 | interativo | Playwright instalado (autorizado); 2 testes de interface consertados; 16C etapa 4; revisão Opus + Codex (docs/revisoes/2026-11-26-v3.1-etapa4.md); commit e push autorizados | consumo: manual lido por trechos; 1 revisão
