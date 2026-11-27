@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDisplay, formatEntry } from '../../src/engine/sciformat.js';
+import { formatDisplay, formatEntry, roundToDisplay } from '../../src/engine/sciformat.js';
 
 const fix = (digits) => ({ mode: 'fix', digits });
 const sci = (digits) => ({ mode: 'sci', digits });
@@ -72,4 +72,14 @@ test('digitação: 11C sem ponto no fim, 10C com ponto; EEX mostra o expoente à
   assert.equal(formatEntry('6.6262e-3', 'us'), '6.6262 -03');
   assert.equal(formatEntry('6.6262e-34', 'br'), '6,6262 -34');
   assert.equal(formatEntry('1e2', 'us', true), '1. 02');
+});
+
+test('roundToDisplay: o número que o RND deixa em X (11C p.42)', () => {
+  assert.equal(roundToDisplay(1.23456789, fix(4)), 1.2346);
+  assert.equal(roundToDisplay(-1234.5678, fix(1)), -1234.6);
+  assert.equal(roundToDisplay(0.0000123456, fix(4)), 0.000012346); // aparece em científico: vale a mantissa mostrada
+  assert.equal(roundToDisplay(123456.7, sci(2)), 123000);
+  assert.equal(roundToDisplay(1.23456789, sci(7)), 1.2345679);
+  assert.equal(roundToDisplay(0.012345, eng(1)), 0.012);
+  assert.equal(roundToDisplay(0, sci(2)), 0);
 });

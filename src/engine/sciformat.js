@@ -68,6 +68,17 @@ export function formatDisplay(x, fmt, locale = 'br') {
   return exponential(x, fmt.digits, fmt.mode === 'eng', locale);
 }
 
+// Valor de X depois do RND: arredondado como o formato atual o mostra.
+export function roundToDisplay(x, fmt) {
+  if (x === 0) return 0;
+  if (fmt.mode === 'fix') {
+    const text = fixed(x, fmt.digits, 'us');
+    return Number(text.includes(' ') ? text.replace(' ', 'e') : text.replace(/,/g, ''));
+  }
+  const r = roundSig(parts(x), fmt.digits + 1);
+  return Math.sign(x) * Number(`${r.d[0]}.${r.d.slice(1)}e${r.e}`);
+}
+
 // Número sendo digitado (texto de Stack.entryText(), com 'e' no expoente). `dot` = a 10C mostra o ponto no fim.
 export function formatEntry(entryText, locale = 'br', dot = false) {
   const [mant, exp] = entryText.split('e');

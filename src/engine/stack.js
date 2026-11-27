@@ -139,6 +139,16 @@ export class Stack {
     this.liftEnabled = true;
   }
 
+  rollUp() {
+    this.commit();
+    const t = this.t;
+    this.t = this.z;
+    this.z = this.y;
+    this.y = this.x;
+    this.x = t;
+    this.liftEnabled = true;
+  }
+
   clx() {
     this.x = 0;
     this.entering = false;

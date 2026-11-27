@@ -1,0 +1,68 @@
+// Teclados das calculadoras científicas (HP-11C e HP-10C). Mesma dobra das outras: colunas 1-5 em cima, 6-10 embaixo.
+// Cada tecla leva o NOME da operação de cada camada (`ops`): o motor executa o nome, nunca a posição.
+// `f` e `g` são os rótulos impressos. Fonte: docs/referencia/hp10c-11c.md, §1.
+
+// k(id, rótulo, linha, coluna, [rótulo f, operação f], [rótulo g, operação g], operação da tecla)
+const k = (id, label, row, col, f, g, none = id, extra = {}) => ({
+  id,
+  label,
+  f: f?.[0] ?? null,
+  g: g?.[0] ?? null,
+  row,
+  col,
+  enabled: true,
+  ops: { none, ...(f ? { f: f[1] } : {}), ...(g ? { g: g[1] } : {}) },
+  ...extra,
+});
+const d = (n, row, col, f, g) => k(String(n), String(n), row, col, f, g, 'd' + n);
+const byId = (keys) => new Map(keys.map((x) => [x.id, x]));
+
+export const KEYS_11C = [
+  k('sqrt', '√x', 0, 0, ['A', 'labelA'], ['x²', 'sq']),
+  k('exp', 'eˣ', 0, 1, ['B', 'labelB'], ['LN', 'ln']),
+  k('pow10', '10ˣ', 0, 2, ['C', 'labelC'], ['LOG', 'log']),
+  k('yx', 'yˣ', 0, 3, ['D', 'labelD'], ['%', 'pct']),
+  k('recip', '1/x', 0, 4, ['E', 'labelE'], ['Δ%', 'dpct']),
+
+  k('sst', 'SST', 1, 0, ['LBL', 'lbl'], ['BST', 'bst']),
+  k('gto', 'GTO', 1, 1, ['HYP', 'hyp'], ['HYP⁻¹', 'ahyp']),
+  k('sin', 'SIN', 1, 2, ['x≷(i)', 'swapInd'], ['SIN⁻¹', 'asin']),
+  k('cos', 'COS', 1, 3, ['(i)', 'ind'], ['COS⁻¹', 'acos']),
+  k('tan', 'TAN', 1, 4, ['I', 'idx'], ['TAN⁻¹', 'atan']),
+
+  k('rs', 'R/S', 2, 0, ['PSE', 'pse'], ['P/R', 'pr']),
+  k('gsb', 'GSB', 2, 1, ['CLEAR Σ', 'clearStats'], ['RTN', 'rtn']),
+  k('rdown', 'R↓', 2, 2, ['CLEAR PRGM', 'clearPrgm'], ['R↑', 'rup']),
+  k('xy', 'x≷y', 2, 3, ['CLEAR REG', 'clearReg'], ['RND', 'rnd'], 'swap'),
+  k('bsp', '←', 2, 4, ['CLEAR PREFIX', 'clearPrefix'], ['CLx', 'clx']),
+
+  k('on', 'ON', 3, 0, null, null),
+  k('f', 'f', 3, 1, null, null),
+  k('g', 'g', 3, 2, null, null),
+  k('sto', 'STO', 3, 3, ['FRAC', 'frac'], ['INT', 'int']),
+  k('rcl', 'RCL', 3, 4, ['USER', 'user'], ['MEM', 'mem']),
+
+  k('chs', 'CHS', 4, 0, ['π', 'pi'], ['ABS', 'abs']),
+  d(7, 4, 1, ['FIX', 'fix'], ['DEG', 'deg']),
+  d(8, 4, 2, ['SCI', 'sci'], ['RAD', 'rad']),
+  d(9, 4, 3, ['ENG', 'eng'], ['GRD', 'grd']),
+  k('divide', '÷', 4, 4, ['x≤y', 'testLe'], ['x<0', 'testLt0'], 'div'),
+
+  k('eex', 'EEX', 5, 0, ['→R', 'toRect'], ['→P', 'toPolar']),
+  d(4, 5, 1, ['x≷I', 'swapIdx'], ['SF', 'sf']),
+  d(5, 5, 2, ['DSE', 'dse'], ['CF', 'cf']),
+  d(6, 5, 3, ['ISG', 'isg'], ['F?', 'ftest']),
+  k('times', '×', 5, 4, ['x>y', 'testGt'], ['x>0', 'testGt0'], 'mul'),
+
+  k('enter', 'ENTER', 6, 0, ['RAN#', 'ran'], ['LSTx', 'lstx'], 'enter', { rowSpan: 2 }),
+  d(1, 6, 1, ['Py,x', 'perm'], ['Cy,x', 'comb']),
+  d(2, 6, 2, ['→H.MS', 'toHms'], ['→H', 'fromHms']),
+  d(3, 6, 3, ['→RAD', 'toRad'], ['→DEG', 'toDeg']),
+  k('minus', '−', 6, 4, ['x≠y', 'testNe'], ['x≠0', 'testNe0'], 'sub'),
+
+  d(0, 7, 1, ['x!', 'fact'], ['x̄', 'mean']),
+  k('dot', '.', 7, 2, ['ŷ,r', 'estY'], ['s', 'sdev']),
+  k('sigma', 'Σ+', 7, 3, ['L.R.', 'linReg'], ['Σ−', 'sigmaMinus'], 'sigmaPlus'),
+  k('plus', '+', 7, 4, ['x=y', 'testEq'], ['x=0', 'testEq0'], 'add'),
+];
+export const KEY_BY_ID_11C = byId(KEYS_11C);

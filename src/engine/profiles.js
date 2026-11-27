@@ -2,6 +2,7 @@
 // modos de cálculo, indicadores do visor e as linhas de ligação (colchetes) do teclado.
 // O motor (engine.js) consulta o perfil pelo id; a interface monta o teclado a partir dele.
 import { KEYS, KEY_BY_ID, KEYS_PLATINUM, KEY_BY_ID_PLATINUM, KEYS_16C, KEY_BY_ID_16C } from './keymap.js';
+import { KEYS_11C, KEY_BY_ID_11C } from './keymapsci.js';
 
 export const DEFAULT_PROFILE = '12c';
 
@@ -15,7 +16,8 @@ const BRACKETS_12C = [
 
 // Limites e comportamentos que variam entre os modelos (a clássica é o padrão):
 // maxLines = linhas de programa; maxFlows = fluxos CFj além do CFo; regCount = registradores (10 = R0-R9, 20 = + .0-.9);
-// kind = tipo de motor ('dec' = decimal das HP 10C a 12C; 'int' = inteiros de largura fixa da 16C; 'form' = formulário, sem teclado);
+// kind = tipo de motor ('dec' = financeiro da 12C; 'sci' = científico da 10C e 11C; 'int' = inteiros de largura fixa da 16C;
+// 'form' = formulário, sem teclado);
 // undo = teclas g ← (Backspace) e g Undo; clearPrgmKeepsPc = f CLEAR PRGM em RUN não leva à linha 00.
 const LIMITS_12C = { kind: 'dec', maxLines: 99, maxFlows: 20, regCount: 10, undo: false, clearPrgmKeepsPc: false };
 
@@ -119,6 +121,53 @@ registerProfile({
   themes: ['retro', 'moderno'],
   defaultTheme: 'retro',
   regCount: 32,
+});
+
+// Científicas (enginesci.js). O que muda entre os modelos é dado daqui (ficha docs/referencia/hp10c-11c.md):
+// maxLines/baseLines = linhas máximas e iniciais; lineDigits = dígitos do número da linha; entryDot = ponto no fim ao digitar;
+// editMode 'insert' (11C) ou 'overwrite' (10C); labels = rótulos A-E e 0-9; tests = testes condicionais;
+// regError = código para registrador inexistente ou convertido; clearRegClearsStack = CLEAR REG também zera a pilha;
+// memText = formato do MEM; rclSigma = RCL Σ+; messages = texto de cada erro.
+const MESSAGES_SCI = {
+  0: 'Operação matemática inválida',
+  1: 'Estouro em registrador',
+  2: 'Estatística inválida',
+  9: 'Assistência técnica',
+};
+
+registerProfile({
+  id: '11c',
+  name: 'Calc 11c',
+  label: 'Calc 11c',
+  title: ['11C', 'Calc RPN'],
+  model: '11C',
+  kind: 'sci',
+  keys: KEYS_11C,
+  keyById: KEY_BY_ID_11C,
+  modes: ['rpn'],
+  indicators: ['USER', 'f', 'g', 'RAD', 'GRAD', 'PRGM'],
+  brackets: [{ label: 'CLEAR', r: 2, c0: 1, c1: 4, hr: 2, hc0: 1, hc1: 4 }],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
+  maxLines: 203,
+  baseLines: 63,
+  regCount: 20,
+  lineDigits: 3,
+  entryDot: false,
+  editMode: 'insert',
+  labels: true,
+  tests: ['testLe', 'testGt', 'testNe', 'testEq', 'testLt0', 'testGt0', 'testNe0', 'testEq0'],
+  regError: 3,
+  clearRegClearsStack: false,
+  memText: 'free',
+  rclSigma: true,
+  messages: {
+    ...MESSAGES_SCI,
+    3: 'Registrador inexistente ou convertido em linhas',
+    4: 'Linha ou rótulo inexistente (ou memória cheia)',
+    5: 'Sub-rotinas aninhadas demais (máximo 4)',
+    6: 'Flag inexistente (só 0 e 1)',
+  },
 });
 
 // Black-Scholes: não é uma HP. Perfil com formulário (bsform.js), sem teclado nem pilha.

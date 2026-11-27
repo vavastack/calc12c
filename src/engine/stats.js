@@ -31,7 +31,7 @@ export function weightedMean(r) {
 }
 
 // Reta y = A + B·x e coeficiente de correlação r.
-function regression(r) {
+export function regression(r) {
   const [n, sx, sxx, sy, syy, sxy] = r;
   if (n < 2) throw new CalcError(2);
   const dx = n * sxx - sx * sx;
