@@ -2,6 +2,7 @@
 // Cada tecla leva o NOME da operação de cada camada (`ops`): o motor executa o nome, nunca a posição.
 // `f` e `g` são os rótulos impressos. Fonte: docs/referencia/hp10c-11c.md, §1.
 
+// Os rótulos sob o colchete CLEAR saem sem a palavra, como na máquina.
 // k(id, rótulo, linha, coluna, [rótulo f, operação f], [rótulo g, operação g], operação da tecla)
 const k = (id, label, row, col, f, g, none = id, extra = {}) => ({
   id,
@@ -31,10 +32,10 @@ export const KEYS_11C = [
   k('tan', 'TAN', 1, 4, ['I', 'idx'], ['TAN⁻¹', 'atan']),
 
   k('rs', 'R/S', 2, 0, ['PSE', 'pse'], ['P/R', 'pr']),
-  k('gsb', 'GSB', 2, 1, ['CLEAR Σ', 'clearStats'], ['RTN', 'rtn']),
-  k('rdown', 'R↓', 2, 2, ['CLEAR PRGM', 'clearPrgm'], ['R↑', 'rup']),
-  k('xy', 'x≷y', 2, 3, ['CLEAR REG', 'clearReg'], ['RND', 'rnd'], 'swap'),
-  k('bsp', '←', 2, 4, ['CLEAR PREFIX', 'clearPrefix'], ['CLx', 'clx']),
+  k('gsb', 'GSB', 2, 1, ['Σ', 'clearStats'], ['RTN', 'rtn']),
+  k('rdown', 'R↓', 2, 2, ['PRGM', 'clearPrgm'], ['R↑', 'rup']),
+  k('xy', 'x≷y', 2, 3, ['REG', 'clearReg'], ['RND', 'rnd'], 'swap'),
+  k('bsp', '←', 2, 4, ['PREFIX', 'clearPrefix'], ['CLx', 'clx']),
 
   k('on', 'ON', 3, 0, null, null),
   k('f', 'f', 3, 1, null, null),

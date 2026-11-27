@@ -28,6 +28,7 @@ export function renderDisplay(el, s) {
   const lit = {
     RPN: s.mode === 'rpn', ALG: s.mode === 'alg', '( )': s.parens > 0,
     f: s.shift === 'f', g: s.shift === 'g', BEGIN: s.begin, C: s.compound || s.carry === true, 'D.MY': s.dmy, PRGM: s.prgm, UNDO: s.undo === true, G: s.oor === true,
+    USER: s.user === true, RAD: s.angle === 'rad', GRAD: s.angle === 'grd',
   };
   for (const span of el.querySelectorAll('[data-ind]')) {
     span.classList.toggle('on', !!lit[span.dataset.ind]);

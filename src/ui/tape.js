@@ -1,5 +1,6 @@
 // Gaveta do visor: fita de cálculo e memória viva (n, i, PV, PMT, FV, R0–R9, pilha).
 import { formatNumber } from '../engine/number.js';
+import { getProfile } from '../engine/profiles.js';
 import { clearAll } from './storage.js';
 
 const FIN_CARDS = [['n', 'n'], ['i', 'i'], ['pv', 'PV'], ['pmt', 'PMT'], ['fv', 'FV']];
@@ -57,12 +58,15 @@ export function mountDrawer(ctx) {
 
   ctx.listeners.push((_c, s) => {
     if (!s.stack) return; // perfil de formulário: sem fita nem memória
-    const int = !!s.texts; // 16C: os valores já vêm escritos na base atual e não há n, i, PV, PMT, FV
+    const profile = getProfile(s.profile);
+    const int = profile.kind === 'int'; // 16C: registradores com nome em hexadecimal
+    const texts = s.texts; // 16C e científicas já entregam os valores escritos no formato do visor
     const regName = (n) => (int ? (n >= 16 ? 'R.' + (n - 16).toString(16) : 'R' + n.toString(16)).toUpperCase() : n >= 10 ? 'R.' + (n - 10) : 'R' + n);
+    const index = profile.kind === 'sci' && profile.labels ? cell('reg', 'data-reg="I"', 'I', texts.idx) : ''; // registrador I da 11C
     mem.innerHTML =
-      '<div class="cards">' + (int ? '' : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
-      '<div class="regs">' + s.regs.map((v, n) => cell('reg', `data-reg="${n}"`, regName(n), int ? s.texts.regs[n] : fmt(v, s))).join('') + '</div>' +
-      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, int ? s.texts[id] : fmt(s.stack[id], s))).join('') + '</div>';
+      '<div class="cards">' + (!s.fin || int ? '' : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
+      '<div class="regs">' + index + s.regs.map((v, n) => cell('reg', `data-reg="${n}"`, regName(n), texts ? texts.regs[n] : fmt(v, s))).join('') + '</div>' +
+      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, texts ? texts[id] : fmt(s.stack[id], s))).join('') + '</div>';
     tapeEl.innerHTML = '';
     s.tape.forEach((line, i) => {
       const li = document.createElement('li');

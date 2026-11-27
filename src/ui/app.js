@@ -107,7 +107,7 @@ export function mountApp(root, engine = createEngine()) {
       else title.textContent = p.name;
     }
     brand.querySelector('.model').textContent = modeLabel;
-    const what = { int: 'de programador', form: 'de opções' }[p.kind] ?? 'financeira';
+    const what = { sci: 'científica', int: 'de programador', form: 'de opções' }[p.kind] ?? 'financeira';
     brand.setAttribute('aria-label', `${p.name}, calculadora ${what} ${modeLabel}`);
   };
   // perfil de formulário (Black-Scholes): a tela própria entra no lugar do visor e do teclado

@@ -121,7 +121,7 @@ test('Configurações traz o seletor de modelo com a 12C selecionada', async () 
   await p.locator('.key[data-id="on"]').click();
   const sel = p.locator('.settings select[name="profile"]');
   assert.equal(await sel.inputValue(), '12c');
-  assert.deepEqual(await sel.locator('option').allTextContents(), ['Calc 12c Gold', 'Calc 12c Platinum', 'Calc 16c Dev', 'Black-Scholes (opções)']);
+  assert.deepEqual(await sel.locator('option').allTextContents(), ['Calc 12c Gold', 'Calc 12c Platinum', 'Calc 16c Dev', 'Calc 11c', 'Black-Scholes (opções)']);
   assert.equal(await p.locator('.brand .title .l1').innerText(), 'Gold');
   await app.close();
 });
@@ -569,4 +569,75 @@ test('16C: f FLOAT 2 mostra decimais no visor e DEC volta ao inteiro', async () 
   assert.match(await digits(p), /3/);
   assert.deepEqual(app.errors, []);
   await app.close();
+});
+
+// ---------- científicas ----------
+const cientifica = (p, id) => p.evaluate((m) => window.calc12c.setProfile(m), id);
+// rótulos que passam da largura da própria tecla ou da tela
+const vazamentos = (p) =>
+  p.evaluate(() => {
+    const out = [];
+    for (const key of document.querySelectorAll('button.key')) {
+      const k = key.getBoundingClientRect();
+      if (k.right > innerWidth + 0.5 || k.bottom > innerHeight + 0.5) out.push('tecla fora ' + key.dataset.id);
+      for (const e of key.querySelectorAll('.lf, .lm, .lg')) {
+        const r = e.getBoundingClientRect();
+        if (r.width && (r.left < k.left - 3 || r.right > k.right + 3)) out.push(key.dataset.id + ' ' + e.textContent);
+      }
+    }
+    if (document.documentElement.scrollWidth > innerWidth) out.push('rolagem lateral');
+    return out;
+  });
+
+test('11C pela tela: título, 39 teclas, seno, RAD no visor e gaveta sem cartões financeiros', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  await cientifica(p, '11c');
+  assert.equal(await p.locator('.brand .title .l1').innerText(), '11C');
+  assert.equal((await p.locator('.brand .badge .model').innerText()).trim(), '11C');
+  assert.match(await p.locator('.brand').getAttribute('aria-label'), /científica/);
+  assert.equal(await p.locator('button.key').count(), 39);
+  assert.equal(await digits(p), '0,0000');
+  await tap(p, '3 0 sin');
+  assert.equal(await digits(p), '0,5000');
+  await tap(p, 'g 8');
+  assert.equal(await on(p, 'RAD'), true);
+  assert.equal(await on(p, 'GRAD'), false);
+  await tap(p, 'g 9');
+  assert.equal(await on(p, 'GRAD'), true);
+  assert.equal(await on(p, 'RAD'), false);
+  await tap(p, 'f rcl');
+  assert.equal(await on(p, 'USER'), true);
+  await tap(p, 'f rcl');
+  await p.locator('.drawer-handle').click();
+  assert.equal(await p.locator('.drawer [data-fin]').count(), 0);
+  assert.equal(await p.locator('.drawer [data-reg="10"] .k').innerText(), 'R.0');
+  assert.equal(await p.locator('.drawer [data-reg="I"] .k').innerText(), 'I');
+  assert.equal(await p.locator('.drawer [data-stk="x"] .v').innerText(), '0,5000');
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('11C: o estado sobrevive a recarregar e a 12C continua com o dela', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  await tap(p, '4 2 enter');
+  await cientifica(p, '11c');
+  await tap(p, 'f 8 2 5 enter');
+  await p.reload();
+  await p.waitForSelector('button.key');
+  assert.equal(await digits(p), '5,00 00');
+  await cientifica(p, '12c');
+  assert.equal(await digits(p), '42,00');
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('11C: teclas e rótulos cabem em retrato e paisagem', async () => {
+  for (const [width, height] of [[360, 740], [800, 360], [320, 640]]) {
+    const app = await openApp(browser, server.url, { width, height });
+    await cientifica(app.page, '11c');
+    assert.deepEqual(await vazamentos(app.page), [], `${width}×${height}`);
+    await app.close();
+  }
 });

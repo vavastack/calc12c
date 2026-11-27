@@ -134,6 +134,19 @@
   --display-border:#3a3d42;
 }
 
+/* HP-11C: placa azul-petróleo, f âmbar e g azul-claro (vale para o Retro e o vidro) */
+[data-model="11c"] {
+  --plate-a:#1d474e; --plate-b:#43868c; --plate-c:#2b6067; --plate-edge:#0f2a2f; --plate-ink:#f0f8f6; --engrave-hi:rgba(255,255,255,.22); --engrave-lo:rgba(0,0,0,.6);
+  --badge-a:#8fd0d0; --badge-b:#3f8a90; --badge-c:#6fb6b8; --badge-d:#27636a; --badge-ink:#bfeae6; --badge-frame:#0b0b0c;
+  --edge:#3f7f86; --brand:#7fd0cf; --gold:#efb73e; --blue:#6cc3ec; --ind-on:#7fe0da;
+  --keyf-bg: linear-gradient(#f6c456, #c98d14); --keyf-border:#eebd55; --keyf-text:#1c1302; --keyf-shadow: 0 2px 0 #4d3606, inset 0 1px 0 #ffffff55; --flash-f:#ffd37ae6;
+  --keyg-bg: linear-gradient(#6cc3ec, #2b83ae); --keyg-border:#8ad2f4; --keyg-text:#04202c; --keyg-shadow: 0 2px 0 #0b3347, inset 0 1px 0 #ffffff59; --flash-g:#a5dcf6e6;
+  --display-border:#2f6269;
+}
+[data-model="11c"][data-theme="moderno-claro"] {
+  --edge:#3f7f8688; --brand:#175a61; --gold:#8a5c00; --blue:#14648f; --ind-on:#bff2ee;
+}
+
 /* Reduzir efeitos: vidro sólido, sem reflexo (liga sozinho em aparelhos simples) */
 [data-reduce="true"] {
   --glass: none;
