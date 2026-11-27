@@ -8,7 +8,7 @@ import { getProfile, hasProfile } from './profiles.js';
 import { accumulate, means, deviations, regression } from './stats.js';
 import { OVERFLOW, clampResult, trig, hyper, toPolar, toRect, toHms, fromHms, toRad, toDeg, factorial, combinations, permutations, log10, pow10 } from './scimath.js';
 import { formatDisplay, formatEntry, roundToDisplay } from './sciformat.js';
-import { parse, memInfo, isPrefix, programmable, validLine, lineText, isgStep, dseStep } from './programsci.js';
+import { parse, memInfo, isPrefix, programmable, validLine, validSize, emptyProgram, growProgram, lineText, isgStep, dseStep } from './programsci.js';
 
 const VERSION = 1;
 const MAX_TAPE = 200;
@@ -155,7 +155,7 @@ export class EngineSci {
     this.error = null;
     this.tape = [];
     this.tokens = [];
-    this.prog = [];
+    this.prog = emptyProgram(p);
     this.pc = 0;
     this.prgm = false;
     this.ret = [];
@@ -165,6 +165,7 @@ export class EngineSci {
     this.running = false;
     this.halt = false;
     this.overflowed = false;
+    this.stepEntry = false; // o número em digitação veio de um SST
   }
 
   get keyById() {
@@ -298,8 +299,10 @@ export class EngineSci {
   _execute(ins) {
     const run = OPS[ins.op];
     if (!run) return;
-    if (!ENTRY_OPS.test(ins.op)) this._commit();
+    // SST em sequência continua o número que as próprias linhas estão digitando
+    if (!ENTRY_OPS.test(ins.op) && !(ins.op === 'sst' && this.stepEntry)) this._commit();
     const fromKeyboard = !this.running;
+    if (fromKeyboard && ins.op !== 'sst') this.stepEntry = false;
     run(this, ins.arg);
     if (fromKeyboard && (TAPE.has(ins.op) || ins.op === 'rs' || ins.op === 'gsb')) this._record(ins);
   }
@@ -315,6 +318,7 @@ export class EngineSci {
       case 'pr':
         this.prgm = false;
         this.stack.liftEnabled = true;
+        if (getProfile(this.profile).runResetsPc) this.pc = 0;
         break;
       case 'sst':
         this.pc = this.pc < this.prog.length ? this.pc + 1 : 0;
@@ -322,14 +326,14 @@ export class EngineSci {
       case 'bst':
         this.pc = this.pc > 0 ? this.pc - 1 : this.prog.length;
         break;
-      case 'bsp':
-        if (this.pc > 0) {
+      case 'bsp': // só a 11C apaga linhas
+        if (getProfile(this.profile).editMode === 'insert' && this.pc > 0) {
           this.prog.splice(--this.pc, 1);
           this._shrink();
         }
         break;
       case 'clearPrgm':
-        this.prog = [];
+        this.prog = emptyProgram(getProfile(this.profile));
         this.pc = 0;
         this.ret = [];
         break;
@@ -340,21 +344,27 @@ export class EngineSci {
         this.temp = this._memText();
         break;
       case 'user':
-        this.user = !this.user;
+        this.user = !this.user; // só a 11C tem a tecla
         break;
       default: // CLEAR PREFIX: nada a fazer
     }
   }
 
-  // Insere a instrução depois da linha atual.
+  // Grava a instrução depois da linha atual: a 11C insere; a 10C substitui a linha seguinte.
   _write(line) {
     const p = getProfile(this.profile);
-    if (this.prog.length >= p.maxLines) throw new CalcError(4);
+    const insert = p.editMode === 'insert';
+    if ((insert ? this.prog.length : this.pc) >= p.maxLines) throw new CalcError(4);
     const stored = [...line];
     // SCI 8 e 9 e ENG 8 e 9 são guardados como 7 (11C p.68)
     const op = stored[0] === 'f' ? p.keyById.get(stored[1]).ops.f : null;
-    if ((op === 'sci' || op === 'eng') && Number(stored[2]) > 7) stored[2] = '7';
-    this.prog.splice(this.pc++, 0, stored);
+    if (p.storeSciAs7 && (op === 'sci' || op === 'eng') && Number(stored[2]) > 7) stored[2] = '7';
+    if (insert) this.prog.splice(this.pc, 0, stored);
+    else {
+      if (this.pc >= this.prog.length) this.prog = growProgram(this.prog);
+      this.prog[this.pc] = stored;
+    }
+    this.pc++;
     this._shrink();
   }
 
@@ -454,6 +464,7 @@ export class EngineSci {
       if (this.pc > this.prog.length) this.pc = 0;
     } finally {
       this.running = false;
+      this.stack.commit(); // o fim do programa encerra a digitação
     }
   }
 
@@ -473,6 +484,7 @@ export class EngineSci {
       if (this.pc > this.prog.length) this.pc = 0;
     } finally {
       this.running = false;
+      this.stepEntry = this.stack.entering;
     }
   }
 
@@ -726,7 +738,7 @@ export class EngineSci {
     if (!Array.isArray(o.tape) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 2 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
-    if (!Array.isArray(o.prog) || o.prog.length > p.maxLines || !o.prog.every((l) => validLine(l, p))) throw bad();
+    if (!Array.isArray(o.prog) || !validSize(o.prog.length, p) || !o.prog.every((l) => validLine(l, p))) throw bad();
     const lineNo = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
     if (!lineNo(o.pc, o.prog.length)) throw bad();
     if (!Array.isArray(o.ret) || o.ret.length > MAX_RETURNS || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();

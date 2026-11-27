@@ -169,6 +169,22 @@ export function dseStep(v) {
   return { value: r.value, skip: r.next <= r.target };
 }
 
+const STOP = ['gto', '0', '0']; // a 10C preenche a memória livre com GTO 00
+
+// Memória de programa vazia: nenhuma linha (11C) ou o bloco inicial de GTO 00 (10C).
+export function emptyProgram(p) {
+  return p.editMode === 'overwrite' ? Array.from({ length: p.baseLines }, () => [...STOP]) : [];
+}
+
+// Mais um bloco de 7 linhas (10C).
+export const growProgram = (prog) => prog.concat(Array.from({ length: 7 }, () => [...STOP]));
+
+// Tamanho de memória possível para o modelo.
+export function validSize(length, p) {
+  if (length > p.maxLines) return false;
+  return p.editMode !== 'overwrite' || (length >= p.baseLines && (length - p.baseLines) % 7 === 0);
+}
+
 // Memória compartilhada: `lines` linhas (ocupadas na 11C, alocadas na 10C) → linhas livres antes da próxima conversão,
 // registradores que restam e o nome do próximo a ser convertido.
 export function memInfo(lines, p) {

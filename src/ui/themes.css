@@ -147,6 +147,18 @@
   --edge:#3f7f8688; --brand:#175a61; --gold:#8a5c00; --blue:#14648f; --ind-on:#bff2ee;
 }
 
+/* HP-10C: placa vinho, f dourado claro (a 10C não tem tecla g) */
+[data-model="10c"] {
+  --plate-a:#4d1f27; --plate-b:#8f4350; --plate-c:#662a35; --plate-edge:#2c0f14; --plate-ink:#f9eeee; --engrave-hi:rgba(255,235,235,.22); --engrave-lo:rgba(0,0,0,.6);
+  --badge-a:#e8b9a8; --badge-b:#a75b5f; --badge-c:#cf8f86; --badge-d:#7c343e; --badge-ink:#f3d3c8; --badge-frame:#0b0b0c;
+  --edge:#8a4450; --brand:#eba9a0; --gold:#f2c75c; --ind-on:#ffc2b4;
+  --keyf-bg: linear-gradient(#f8d477, #caa033); --keyf-border:#efcf7c; --keyf-text:#1c1502; --keyf-shadow: 0 2px 0 #4d3c08, inset 0 1px 0 #ffffff66; --flash-f:#ffdf8ee6;
+  --display-border:#6b2f3a;
+}
+[data-model="10c"][data-theme="moderno-claro"] {
+  --edge:#8a445088; --brand:#7a2836; --gold:#8a6200; --ind-on:#ffd5cb;
+}
+
 /* Reduzir efeitos: vidro sólido, sem reflexo (liga sozinho em aparelhos simples) */
 [data-reduce="true"] {
   --glass: none;

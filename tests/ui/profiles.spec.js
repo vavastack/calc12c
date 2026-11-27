@@ -121,7 +121,7 @@ test('Configurações traz o seletor de modelo com a 12C selecionada', async () 
   await p.locator('.key[data-id="on"]').click();
   const sel = p.locator('.settings select[name="profile"]');
   assert.equal(await sel.inputValue(), '12c');
-  assert.deepEqual(await sel.locator('option').allTextContents(), ['Calc 12c Gold', 'Calc 12c Platinum', 'Calc 16c Dev', 'Calc 11c', 'Black-Scholes (opções)']);
+  assert.deepEqual(await sel.locator('option').allTextContents(), ['Calc 12c Gold', 'Calc 12c Platinum', 'Calc 16c Dev', 'Calc 10c', 'Calc 11c', 'Black-Scholes (opções)']);
   assert.equal(await p.locator('.brand .title .l1').innerText(), 'Gold');
   await app.close();
 });
@@ -633,11 +633,43 @@ test('11C: o estado sobrevive a recarregar e a 12C continua com o dela', async (
   await app.close();
 });
 
-test('11C: teclas e rótulos cabem em retrato e paisagem', async () => {
+test('11C e 10C: teclas e rótulos cabem em retrato e paisagem', async () => {
   for (const [width, height] of [[360, 740], [800, 360], [320, 640]]) {
-    const app = await openApp(browser, server.url, { width, height });
-    await cientifica(app.page, '11c');
-    assert.deepEqual(await vazamentos(app.page), [], `${width}×${height}`);
-    await app.close();
+    for (const model of ['11c', '10c']) {
+      const app = await openApp(browser, server.url, { width, height });
+      await cientifica(app.page, model);
+      assert.deepEqual(await vazamentos(app.page), [], `${model} ${width}×${height}`);
+      await app.close();
+    }
   }
+});
+
+test('10C pela tela: sem tecla g, 39 teclas, ponto ao digitar, 10 registradores e cor própria', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  const plate = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--plate-b').trim());
+  const placas = [await plate()]; // 12C
+  await cientifica(p, '11c');
+  placas.push(await plate());
+  await cientifica(p, '10c');
+  placas.push(await plate());
+  assert.equal(new Set(placas).size, 3, placas.join(' '));
+  assert.equal(await p.locator('.brand .title .l1').innerText(), '10C');
+  assert.equal(await p.locator('button.key').count(), 39);
+  assert.equal(await p.locator('button.key[data-id="g"]').count(), 0);
+  assert.deepEqual(await p.locator('.display [data-ind]').evaluateAll((els) => els.map((e) => e.dataset.ind)), ['f', 'RAD', 'GRAD', 'PRGM']);
+  await tap(p, '4 5');
+  assert.equal(await digits(p), '45,');
+  await tap(p, 'f pow10');
+  assert.equal(await digits(p), '1,6532');
+  await tap(p, 'pr');
+  assert.equal(await on(p, 'PRGM'), true);
+  await tap(p, 'sst');
+  assert.equal(await digits(p), '01- 22 00');
+  await tap(p, 'pr');
+  await p.locator('.drawer-handle').click();
+  assert.equal(await p.locator('.drawer [data-reg]').count(), 10);
+  assert.equal(await p.locator('.drawer [data-fin]').count(), 0);
+  assert.deepEqual(app.errors, []);
+  await app.close();
 });

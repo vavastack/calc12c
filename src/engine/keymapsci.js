@@ -67,3 +67,54 @@ export const KEYS_11C = [
   k('plus', '+', 7, 4, ['x=y', 'testEq'], ['x=0', 'testEq0'], 'add'),
 ];
 export const KEY_BY_ID_11C = byId(KEYS_11C);
+
+// HP-10C: só a tecla f (dourada, impressa acima); não há g, rótulos, sub-rotinas nem registrador I.
+export const KEYS_10C = [
+  k('sqrt', '√x', 0, 0, ['x²', 'sq'], null),
+  k('exp', 'eˣ', 0, 1, ['LN', 'ln'], null),
+  k('pow10', '10ˣ', 0, 2, ['LOG', 'log'], null),
+  k('yx', 'yˣ', 0, 3, ['→H.MS', 'toHms'], null),
+  k('recip', '1/x', 0, 4, ['→H', 'fromHms'], null),
+
+  k('pct', '%', 1, 0, ['→R', 'toRect'], null),
+  k('gto', 'GTO', 1, 1, ['→P', 'toPolar'], null),
+  k('sin', 'SIN', 1, 2, ['SIN⁻¹', 'asin'], null),
+  k('cos', 'COS', 1, 3, ['COS⁻¹', 'acos'], null),
+  k('tan', 'TAN', 1, 4, ['TAN⁻¹', 'atan'], null),
+
+  k('rs', 'R/S', 2, 0, ['PSE', 'pse'], null),
+  k('sst', 'SST', 2, 1, ['BST', 'bst'], null),
+  k('rdown', 'R↓', 2, 2, ['PRGM', 'clearPrgm'], null),
+  k('xy', 'x≷y', 2, 3, ['REG', 'clearReg'], null, 'swap'),
+  k('clx', 'CLx', 2, 4, ['PREFIX', 'clearPrefix'], null),
+
+  k('on', 'ON', 3, 0, null, null),
+  k('f', 'f', 3, 1, null, null),
+  k('pr', 'P/R', 3, 2, ['MEM', 'mem'], null),
+  k('sto', 'STO', 3, 3, ['INT', 'int'], null),
+  k('rcl', 'RCL', 3, 4, ['FRAC', 'frac'], null),
+
+  k('chs', 'CHS', 4, 0, ['π', 'pi'], null),
+  d(7, 4, 1, ['FIX', 'fix'], null),
+  d(8, 4, 2, ['SCI', 'sci'], null),
+  d(9, 4, 3, ['ENG', 'eng'], null),
+  k('divide', '÷', 4, 4, ['x≤y', 'testLe'], null, 'div'),
+
+  k('eex', 'EEX', 5, 0, ['n!', 'nfact'], null),
+  d(4, 5, 1, ['DEG', 'deg'], null),
+  d(5, 5, 2, ['RAD', 'rad'], null),
+  d(6, 5, 3, ['GRD', 'grd'], null),
+  k('times', '×', 5, 4, ['x=0', 'testEq0'], null, 'mul'),
+
+  k('enter', 'ENTER', 6, 0, ['LSTx', 'lstx'], null, 'enter', { rowSpan: 2 }),
+  d(1, 6, 1, ['x̂,r', 'estX'], null),
+  d(2, 6, 2, ['ŷ,r', 'estY'], null),
+  d(3, 6, 3, ['L.R.', 'linReg'], null),
+  k('minus', '−', 6, 4, ['→RAD', 'toRad'], null, 'sub'),
+
+  d(0, 7, 1, ['x̄', 'mean'], null),
+  k('dot', '.', 7, 2, ['s', 'sdev'], null),
+  k('sigma', 'Σ+', 7, 3, ['Σ−', 'sigmaMinus'], null, 'sigmaPlus'),
+  k('plus', '+', 7, 4, ['→DEG', 'toDeg'], null, 'add'),
+];
+export const KEY_BY_ID_10C = byId(KEYS_10C);

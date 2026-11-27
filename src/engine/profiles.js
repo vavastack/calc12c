@@ -2,7 +2,7 @@
 // modos de cálculo, indicadores do visor e as linhas de ligação (colchetes) do teclado.
 // O motor (engine.js) consulta o perfil pelo id; a interface monta o teclado a partir dele.
 import { KEYS, KEY_BY_ID, KEYS_PLATINUM, KEY_BY_ID_PLATINUM, KEYS_16C, KEY_BY_ID_16C } from './keymap.js';
-import { KEYS_11C, KEY_BY_ID_11C } from './keymapsci.js';
+import { KEYS_10C, KEY_BY_ID_10C, KEYS_11C, KEY_BY_ID_11C } from './keymapsci.js';
 
 export const DEFAULT_PROFILE = '12c';
 
@@ -127,13 +127,50 @@ registerProfile({
 // maxLines/baseLines = linhas máximas e iniciais; lineDigits = dígitos do número da linha; entryDot = ponto no fim ao digitar;
 // editMode 'insert' (11C) ou 'overwrite' (10C); labels = rótulos A-E e 0-9; tests = testes condicionais;
 // regError = código para registrador inexistente ou convertido; clearRegClearsStack = CLEAR REG também zera a pilha;
-// memText = formato do MEM; rclSigma = RCL Σ+; messages = texto de cada erro.
+// memText = formato do MEM; rclSigma = RCL Σ+; storeSciAs7 = SCI/ENG 8 e 9 gravados como 7; runResetsPc = voltar de PRGM
+// leva à linha 00; messages = texto de cada erro.
 const MESSAGES_SCI = {
   0: 'Operação matemática inválida',
   1: 'Estouro em registrador',
   2: 'Estatística inválida',
   9: 'Assistência técnica',
 };
+
+// HP-10C: só a tecla f; memória fixa de 9 linhas com GTO 00 que cresce de 7 em 7; desvio por número de linha.
+registerProfile({
+  id: '10c',
+  name: 'Calc 10c',
+  label: 'Calc 10c',
+  title: ['10C', 'Calc RPN'],
+  model: '10C',
+  kind: 'sci',
+  keys: KEYS_10C,
+  keyById: KEY_BY_ID_10C,
+  modes: ['rpn'],
+  indicators: ['f', 'RAD', 'GRAD', 'PRGM'],
+  brackets: [{ label: 'CLEAR', r: 2, c0: 2, c1: 4, hr: 2, hc0: 2, hc1: 4 }],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
+  maxLines: 79,
+  baseLines: 9,
+  regCount: 10,
+  lineDigits: 2,
+  entryDot: true,
+  editMode: 'overwrite',
+  labels: false,
+  tests: ['testLe', 'testEq0'],
+  regError: 5,
+  clearRegClearsStack: true,
+  memText: 'alloc',
+  rclSigma: false,
+  runResetsPc: true,
+  messages: {
+    ...MESSAGES_SCI,
+    3: 'Registradores de estatística viraram linhas de programa',
+    4: 'Linha inexistente (ou memória cheia)',
+    5: 'Registrador inexistente ou convertido em linhas',
+  },
+});
 
 registerProfile({
   id: '11c',
@@ -161,6 +198,7 @@ registerProfile({
   clearRegClearsStack: false,
   memText: 'free',
   rclSigma: true,
+  storeSciAs7: true,
   messages: {
     ...MESSAGES_SCI,
     3: 'Registrador inexistente ou convertido em linhas',
