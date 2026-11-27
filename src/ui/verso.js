@@ -92,10 +92,10 @@ export function mountVerso(ctx) {
     e.shift = null; // começa limpo: sem prefixo f/g pendente nem erro na tela
     e.pending = null;
     e.error = null;
-    if (e.prgm) { // os exemplos supõem o modo de execução
-      ctx.pressKey('f');
-      ctx.pressKey('rs');
-    }
+    if (e.buf) e.buf = []; // científicas: nenhuma instrução pela metade
+    const apertar = (keys) => keys.forEach((id) => ctx.pressKey(id));
+    if (e.prgm) apertar(ctx.profile.prgmKeys ?? ['f', 'rs']); // os exemplos supõem o modo de execução
+    if (e.user) apertar(['f', 'rcl']); // e as teclas de cima com a função impressa (modo USER da 11C)
     if (e.mode !== 'rpn') { // os exemplos supõem a pilha RPN
       ctx.pressKey('f');
       ctx.pressKey('chs');

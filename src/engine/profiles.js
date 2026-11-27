@@ -128,7 +128,7 @@ registerProfile({
 // editMode 'insert' (11C) ou 'overwrite' (10C); labels = rótulos A-E e 0-9; tests = testes condicionais;
 // regError = código para registrador inexistente ou convertido; clearRegClearsStack = CLEAR REG também zera a pilha;
 // memText = formato do MEM; rclSigma = RCL Σ+; storeSciAs7 = SCI/ENG 8 e 9 gravados como 7; runResetsPc = voltar de PRGM
-// leva à linha 00; messages = texto de cada erro.
+// leva à linha 00; prgmKeys = teclas que entram e saem do modo PRGM; messages = texto de cada erro.
 const MESSAGES_SCI = {
   0: 'Operação matemática inválida',
   1: 'Estouro em registrador',
@@ -164,6 +164,7 @@ registerProfile({
   memText: 'alloc',
   rclSigma: false,
   runResetsPc: true,
+  prgmKeys: ['pr'],
   messages: {
     ...MESSAGES_SCI,
     3: 'Registradores de estatística viraram linhas de programa',
@@ -199,6 +200,7 @@ registerProfile({
   memText: 'free',
   rclSigma: true,
   storeSciAs7: true,
+  prgmKeys: ['g', 'rs'],
   messages: {
     ...MESSAGES_SCI,
     3: 'Registrador inexistente ou convertido em linhas',

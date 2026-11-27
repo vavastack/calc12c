@@ -145,6 +145,31 @@
   --display-border:#3a3d42;
 }
 
+/* HP-11C: placa azul-petróleo, f âmbar e g azul-claro (vale para o Retro e o vidro) */
+[data-model="11c"] {
+  --plate-a:#1d474e; --plate-b:#43868c; --plate-c:#2b6067; --plate-edge:#0f2a2f; --plate-ink:#f0f8f6; --engrave-hi:rgba(255,255,255,.22); --engrave-lo:rgba(0,0,0,.6);
+  --badge-a:#8fd0d0; --badge-b:#3f8a90; --badge-c:#6fb6b8; --badge-d:#27636a; --badge-ink:#bfeae6; --badge-frame:#0b0b0c;
+  --edge:#3f7f86; --brand:#7fd0cf; --gold:#efb73e; --blue:#6cc3ec; --ind-on:#7fe0da;
+  --keyf-bg: linear-gradient(#f6c456, #c98d14); --keyf-border:#eebd55; --keyf-text:#1c1302; --keyf-shadow: 0 2px 0 #4d3606, inset 0 1px 0 #ffffff55; --flash-f:#ffd37ae6;
+  --keyg-bg: linear-gradient(#6cc3ec, #2b83ae); --keyg-border:#8ad2f4; --keyg-text:#04202c; --keyg-shadow: 0 2px 0 #0b3347, inset 0 1px 0 #ffffff59; --flash-g:#a5dcf6e6;
+  --display-border:#2f6269;
+}
+[data-model="11c"][data-theme="moderno-claro"] {
+  --edge:#3f7f8688; --brand:#175a61; --gold:#8a5c00; --blue:#14648f; --ind-on:#bff2ee;
+}
+
+/* HP-10C: placa vinho, f dourado claro (a 10C não tem tecla g) */
+[data-model="10c"] {
+  --plate-a:#4d1f27; --plate-b:#8f4350; --plate-c:#662a35; --plate-edge:#2c0f14; --plate-ink:#f9eeee; --engrave-hi:rgba(255,235,235,.22); --engrave-lo:rgba(0,0,0,.6);
+  --badge-a:#e8b9a8; --badge-b:#a75b5f; --badge-c:#cf8f86; --badge-d:#7c343e; --badge-ink:#f3d3c8; --badge-frame:#0b0b0c;
+  --edge:#8a4450; --brand:#eba9a0; --gold:#f2c75c; --ind-on:#ffc2b4;
+  --keyf-bg: linear-gradient(#f8d477, #caa033); --keyf-border:#efcf7c; --keyf-text:#1c1502; --keyf-shadow: 0 2px 0 #4d3c08, inset 0 1px 0 #ffffff66; --flash-f:#ffdf8ee6;
+  --display-border:#6b2f3a;
+}
+[data-model="10c"][data-theme="moderno-claro"] {
+  --edge:#8a445088; --brand:#7a2836; --gold:#8a6200; --ind-on:#ffd5cb;
+}
+
 /* Reduzir efeitos: vidro sólido, sem reflexo (liga sozinho em aparelhos simples) */
 [data-reduce="true"] {
   --glass: none;
@@ -616,11 +641,137 @@ const KEY_BY_ID_16C = new Map(KEYS_16C.map((x) => [x.id, x]));
 return { KEYS, KEY_BY_ID, KEYS_PLATINUM, KEY_BY_ID_PLATINUM, KEYS_16C, KEY_BY_ID_16C };
 })();
 
+const __m_keymapsci = (() => {
+// Teclados das calculadoras científicas (HP-11C e HP-10C). Mesma dobra das outras: colunas 1-5 em cima, 6-10 embaixo.
+// Cada tecla leva o NOME da operação de cada camada (`ops`): o motor executa o nome, nunca a posição.
+// `f` e `g` são os rótulos impressos. Fonte: docs/referencia/hp10c-11c.md, §1.
+
+// Os rótulos sob o colchete CLEAR saem sem a palavra, como na máquina.
+// k(id, rótulo, linha, coluna, [rótulo f, operação f], [rótulo g, operação g], operação da tecla)
+const k = (id, label, row, col, f, g, none = id, extra = {}) => ({
+  id,
+  label,
+  f: f?.[0] ?? null,
+  g: g?.[0] ?? null,
+  row,
+  col,
+  enabled: true,
+  ops: { none, ...(f ? { f: f[1] } : {}), ...(g ? { g: g[1] } : {}) },
+  ...extra,
+});
+const d = (n, row, col, f, g) => k(String(n), String(n), row, col, f, g, 'd' + n);
+const byId = (keys) => new Map(keys.map((x) => [x.id, x]));
+
+const KEYS_11C = [
+  k('sqrt', '√x', 0, 0, ['A', 'labelA'], ['x²', 'sq']),
+  k('exp', 'eˣ', 0, 1, ['B', 'labelB'], ['LN', 'ln']),
+  k('pow10', '10ˣ', 0, 2, ['C', 'labelC'], ['LOG', 'log']),
+  k('yx', 'yˣ', 0, 3, ['D', 'labelD'], ['%', 'pct']),
+  k('recip', '1/x', 0, 4, ['E', 'labelE'], ['Δ%', 'dpct']),
+
+  k('sst', 'SST', 1, 0, ['LBL', 'lbl'], ['BST', 'bst']),
+  k('gto', 'GTO', 1, 1, ['HYP', 'hyp'], ['HYP⁻¹', 'ahyp']),
+  k('sin', 'SIN', 1, 2, ['x≷(i)', 'swapInd'], ['SIN⁻¹', 'asin']),
+  k('cos', 'COS', 1, 3, ['(i)', 'ind'], ['COS⁻¹', 'acos']),
+  k('tan', 'TAN', 1, 4, ['I', 'idx'], ['TAN⁻¹', 'atan']),
+
+  k('rs', 'R/S', 2, 0, ['PSE', 'pse'], ['P/R', 'pr']),
+  k('gsb', 'GSB', 2, 1, ['Σ', 'clearStats'], ['RTN', 'rtn']),
+  k('rdown', 'R↓', 2, 2, ['PRGM', 'clearPrgm'], ['R↑', 'rup']),
+  k('xy', 'x≷y', 2, 3, ['REG', 'clearReg'], ['RND', 'rnd'], 'swap'),
+  k('bsp', '←', 2, 4, ['PREFIX', 'clearPrefix'], ['CLx', 'clx']),
+
+  k('on', 'ON', 3, 0, null, null),
+  k('f', 'f', 3, 1, null, null),
+  k('g', 'g', 3, 2, null, null),
+  k('sto', 'STO', 3, 3, ['FRAC', 'frac'], ['INT', 'int']),
+  k('rcl', 'RCL', 3, 4, ['USER', 'user'], ['MEM', 'mem']),
+
+  k('chs', 'CHS', 4, 0, ['π', 'pi'], ['ABS', 'abs']),
+  d(7, 4, 1, ['FIX', 'fix'], ['DEG', 'deg']),
+  d(8, 4, 2, ['SCI', 'sci'], ['RAD', 'rad']),
+  d(9, 4, 3, ['ENG', 'eng'], ['GRD', 'grd']),
+  k('divide', '÷', 4, 4, ['x≤y', 'testLe'], ['x<0', 'testLt0'], 'div'),
+
+  k('eex', 'EEX', 5, 0, ['→R', 'toRect'], ['→P', 'toPolar']),
+  d(4, 5, 1, ['x≷I', 'swapIdx'], ['SF', 'sf']),
+  d(5, 5, 2, ['DSE', 'dse'], ['CF', 'cf']),
+  d(6, 5, 3, ['ISG', 'isg'], ['F?', 'ftest']),
+  k('times', '×', 5, 4, ['x>y', 'testGt'], ['x>0', 'testGt0'], 'mul'),
+
+  k('enter', 'ENTER', 6, 0, ['RAN#', 'ran'], ['LSTx', 'lstx'], 'enter', { rowSpan: 2 }),
+  d(1, 6, 1, ['Py,x', 'perm'], ['Cy,x', 'comb']),
+  d(2, 6, 2, ['→H.MS', 'toHms'], ['→H', 'fromHms']),
+  d(3, 6, 3, ['→RAD', 'toRad'], ['→DEG', 'toDeg']),
+  k('minus', '−', 6, 4, ['x≠y', 'testNe'], ['x≠0', 'testNe0'], 'sub'),
+
+  d(0, 7, 1, ['x!', 'fact'], ['x̄', 'mean']),
+  k('dot', '.', 7, 2, ['ŷ,r', 'estY'], ['s', 'sdev']),
+  k('sigma', 'Σ+', 7, 3, ['L.R.', 'linReg'], ['Σ−', 'sigmaMinus'], 'sigmaPlus'),
+  k('plus', '+', 7, 4, ['x=y', 'testEq'], ['x=0', 'testEq0'], 'add'),
+];
+const KEY_BY_ID_11C = byId(KEYS_11C);
+
+// HP-10C: só a tecla f (dourada, impressa acima); não há g, rótulos, sub-rotinas nem registrador I.
+const KEYS_10C = [
+  k('sqrt', '√x', 0, 0, ['x²', 'sq'], null),
+  k('exp', 'eˣ', 0, 1, ['LN', 'ln'], null),
+  k('pow10', '10ˣ', 0, 2, ['LOG', 'log'], null),
+  k('yx', 'yˣ', 0, 3, ['→H.MS', 'toHms'], null),
+  k('recip', '1/x', 0, 4, ['→H', 'fromHms'], null),
+
+  k('pct', '%', 1, 0, ['→R', 'toRect'], null),
+  k('gto', 'GTO', 1, 1, ['→P', 'toPolar'], null),
+  k('sin', 'SIN', 1, 2, ['SIN⁻¹', 'asin'], null),
+  k('cos', 'COS', 1, 3, ['COS⁻¹', 'acos'], null),
+  k('tan', 'TAN', 1, 4, ['TAN⁻¹', 'atan'], null),
+
+  k('rs', 'R/S', 2, 0, ['PSE', 'pse'], null),
+  k('sst', 'SST', 2, 1, ['BST', 'bst'], null),
+  k('rdown', 'R↓', 2, 2, ['PRGM', 'clearPrgm'], null),
+  k('xy', 'x≷y', 2, 3, ['REG', 'clearReg'], null, 'swap'),
+  k('clx', 'CLx', 2, 4, ['PREFIX', 'clearPrefix'], null),
+
+  k('on', 'ON', 3, 0, null, null),
+  k('f', 'f', 3, 1, null, null),
+  k('pr', 'P/R', 3, 2, ['MEM', 'mem'], null),
+  k('sto', 'STO', 3, 3, ['INT', 'int'], null),
+  k('rcl', 'RCL', 3, 4, ['FRAC', 'frac'], null),
+
+  k('chs', 'CHS', 4, 0, ['π', 'pi'], null),
+  d(7, 4, 1, ['FIX', 'fix'], null),
+  d(8, 4, 2, ['SCI', 'sci'], null),
+  d(9, 4, 3, ['ENG', 'eng'], null),
+  k('divide', '÷', 4, 4, ['x≤y', 'testLe'], null, 'div'),
+
+  k('eex', 'EEX', 5, 0, ['n!', 'nfact'], null),
+  d(4, 5, 1, ['DEG', 'deg'], null),
+  d(5, 5, 2, ['RAD', 'rad'], null),
+  d(6, 5, 3, ['GRD', 'grd'], null),
+  k('times', '×', 5, 4, ['x=0', 'testEq0'], null, 'mul'),
+
+  k('enter', 'ENTER', 6, 0, ['LSTx', 'lstx'], null, 'enter', { rowSpan: 2 }),
+  d(1, 6, 1, ['x̂,r', 'estX'], null),
+  d(2, 6, 2, ['ŷ,r', 'estY'], null),
+  d(3, 6, 3, ['L.R.', 'linReg'], null),
+  k('minus', '−', 6, 4, ['→RAD', 'toRad'], null, 'sub'),
+
+  d(0, 7, 1, ['x̄', 'mean'], null),
+  k('dot', '.', 7, 2, ['s', 'sdev'], null),
+  k('sigma', 'Σ+', 7, 3, ['Σ−', 'sigmaMinus'], null, 'sigmaPlus'),
+  k('plus', '+', 7, 4, ['→DEG', 'toDeg'], null, 'add'),
+];
+const KEY_BY_ID_10C = byId(KEYS_10C);
+
+return { KEYS_11C, KEY_BY_ID_11C, KEYS_10C, KEY_BY_ID_10C };
+})();
+
 const __m_profiles = (() => {
 // Perfis de calculadora. Cada perfil define o que muda de um modelo para outro: identidade, mapa de teclas,
 // modos de cálculo, indicadores do visor e as linhas de ligação (colchetes) do teclado.
 // O motor (engine.js) consulta o perfil pelo id; a interface monta o teclado a partir dele.
 const { KEYS, KEY_BY_ID, KEYS_PLATINUM, KEY_BY_ID_PLATINUM, KEYS_16C, KEY_BY_ID_16C } = __m_keymap;
+const { KEYS_10C, KEY_BY_ID_10C, KEYS_11C, KEY_BY_ID_11C } = __m_keymapsci;
 
 const DEFAULT_PROFILE = '12c';
 
@@ -634,7 +785,8 @@ const BRACKETS_12C = [
 
 // Limites e comportamentos que variam entre os modelos (a clássica é o padrão):
 // maxLines = linhas de programa; maxFlows = fluxos CFj além do CFo; regCount = registradores (10 = R0-R9, 20 = + .0-.9);
-// kind = tipo de motor ('dec' = decimal das HP 10C a 12C; 'int' = inteiros de largura fixa da 16C; 'form' = formulário, sem teclado);
+// kind = tipo de motor ('dec' = financeiro da 12C; 'sci' = científico da 10C e 11C; 'int' = inteiros de largura fixa da 16C;
+// 'form' = formulário, sem teclado);
 // undo = teclas g ← (Backspace) e g Undo; clearPrgmKeepsPc = f CLEAR PRGM em RUN não leva à linha 00.
 const LIMITS_12C = { kind: 'dec', maxLines: 99, maxFlows: 20, regCount: 10, undo: false, clearPrgmKeepsPc: false };
 
@@ -738,6 +890,93 @@ registerProfile({
   themes: ['retro', 'moderno'],
   defaultTheme: 'retro',
   regCount: 32,
+});
+
+// Científicas (enginesci.js). O que muda entre os modelos é dado daqui (ficha docs/referencia/hp10c-11c.md):
+// maxLines/baseLines = linhas máximas e iniciais; lineDigits = dígitos do número da linha; entryDot = ponto no fim ao digitar;
+// editMode 'insert' (11C) ou 'overwrite' (10C); labels = rótulos A-E e 0-9; tests = testes condicionais;
+// regError = código para registrador inexistente ou convertido; clearRegClearsStack = CLEAR REG também zera a pilha;
+// memText = formato do MEM; rclSigma = RCL Σ+; storeSciAs7 = SCI/ENG 8 e 9 gravados como 7; runResetsPc = voltar de PRGM
+// leva à linha 00; prgmKeys = teclas que entram e saem do modo PRGM; messages = texto de cada erro.
+const MESSAGES_SCI = {
+  0: 'Operação matemática inválida',
+  1: 'Estouro em registrador',
+  2: 'Estatística inválida',
+  9: 'Assistência técnica',
+};
+
+// HP-10C: só a tecla f; memória fixa de 9 linhas com GTO 00 que cresce de 7 em 7; desvio por número de linha.
+registerProfile({
+  id: '10c',
+  name: 'Calc 10c',
+  label: 'Calc 10c',
+  title: ['10C', 'Calc RPN'],
+  model: '10C',
+  kind: 'sci',
+  keys: KEYS_10C,
+  keyById: KEY_BY_ID_10C,
+  modes: ['rpn'],
+  indicators: ['f', 'RAD', 'GRAD', 'PRGM'],
+  brackets: [{ label: 'CLEAR', r: 2, c0: 2, c1: 4, hr: 2, hc0: 2, hc1: 4 }],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
+  maxLines: 79,
+  baseLines: 9,
+  regCount: 10,
+  lineDigits: 2,
+  entryDot: true,
+  editMode: 'overwrite',
+  labels: false,
+  tests: ['testLe', 'testEq0'],
+  regError: 5,
+  clearRegClearsStack: true,
+  memText: 'alloc',
+  rclSigma: false,
+  runResetsPc: true,
+  prgmKeys: ['pr'],
+  messages: {
+    ...MESSAGES_SCI,
+    3: 'Registradores de estatística viraram linhas de programa',
+    4: 'Linha inexistente (ou memória cheia)',
+    5: 'Registrador inexistente ou convertido em linhas',
+  },
+});
+
+registerProfile({
+  id: '11c',
+  name: 'Calc 11c',
+  label: 'Calc 11c',
+  title: ['11C', 'Calc RPN'],
+  model: '11C',
+  kind: 'sci',
+  keys: KEYS_11C,
+  keyById: KEY_BY_ID_11C,
+  modes: ['rpn'],
+  indicators: ['USER', 'f', 'g', 'RAD', 'GRAD', 'PRGM'],
+  brackets: [{ label: 'CLEAR', r: 2, c0: 1, c1: 4, hr: 2, hc0: 1, hc1: 4 }],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
+  maxLines: 203,
+  baseLines: 63,
+  regCount: 20,
+  lineDigits: 3,
+  entryDot: false,
+  editMode: 'insert',
+  labels: true,
+  tests: ['testLe', 'testGt', 'testNe', 'testEq', 'testLt0', 'testGt0', 'testNe0', 'testEq0'],
+  regError: 3,
+  clearRegClearsStack: false,
+  memText: 'free',
+  rclSigma: true,
+  storeSciAs7: true,
+  prgmKeys: ['g', 'rs'],
+  messages: {
+    ...MESSAGES_SCI,
+    3: 'Registrador inexistente ou convertido em linhas',
+    4: 'Linha ou rótulo inexistente (ou memória cheia)',
+    5: 'Sub-rotinas aninhadas demais (máximo 4)',
+    6: 'Flag inexistente (só 0 e 1)',
+  },
 });
 
 // Black-Scholes: não é uma HP. Perfil com formulário (bsform.js), sem teclado nem pilha.
@@ -956,6 +1195,16 @@ class Stack {
     this.y = this.z;
     this.z = this.t;
     this.t = x;
+    this.liftEnabled = true;
+  }
+
+  rollUp() {
+    this.commit();
+    const t = this.t;
+    this.t = this.z;
+    this.z = this.y;
+    this.y = this.x;
+    this.x = t;
     this.liftEnabled = true;
   }
 
@@ -1854,7 +2103,7 @@ function estimateX(r, y) {
 
 const rnd = round10;
 
-return { accumulate, means, deviations, weightedMean, estimateY, estimateX, rnd };
+return { accumulate, means, deviations, weightedMean, regression, estimateY, estimateX, rnd };
 })();
 
 const __m_engine = (() => {
@@ -4591,14 +4840,1235 @@ class EngineBS {
 return { TERM_UNITS, EngineBS };
 })();
 
+const __m_scimath = (() => {
+// Funções científicas das HP-10C e 11C (puras). Entrada fora do domínio lança CalcError(0).
+// Estouro volta como ±Infinity ou número grande demais: quem decide o que mostrar é clampResult.
+// Ficha: docs/referencia/hp10c-11c.md.
+const { CalcError } = __m_errors;
+const { round10 } = __m_number;
+
+const OVERFLOW = 9.999999999e99;
+const UNDERFLOW = 1e-99;
+const err0 = () => new CalcError(0);
+
+// Faixa do visor: acima de 9,999999999e99 vira "todos os noves" (over); abaixo de 1e-99 vira zero.
+function clampResult(v) {
+  if (Number.isNaN(v)) throw err0();
+  const r = round10(v);
+  if (Math.abs(r) > OVERFLOW) return { value: Math.sign(r) * OVERFLOW, over: true };
+  if (Math.abs(r) < UNDERFLOW) return { value: 0, over: false };
+  return { value: r, over: false };
+}
+
+// ---------- trigonometria ----------
+const TURN = { deg: 360, rad: 2 * Math.PI, grd: 400 };
+const toRadians = (x, angle) => (angle === 'rad' ? x : ((x % TURN[angle]) * 2 * Math.PI) / TURN[angle]);
+const fromRadians = (v, angle) => (angle === 'rad' ? v : (v * TURN[angle]) / (2 * Math.PI));
+
+function rawTrig(fn, x, angle) {
+  if (fn === 'sin' || fn === 'cos' || fn === 'tan') {
+    // múltiplos de um quarto de volta (graus e grados) saem exatos; em radianos π não é exato, como na máquina
+    if (angle !== 'rad' && x % (TURN[angle] / 4) === 0) {
+      const q = (((x / (TURN[angle] / 4)) % 4) + 4) % 4;
+      if (fn === 'sin') return [0, 1, 0, -1][q];
+      if (fn === 'cos') return [1, 0, -1, 0][q];
+      return q % 2 ? Math.sign(x) * Infinity : 0;
+    }
+    return Math[fn](toRadians(x, angle));
+  }
+  if ((fn === 'asin' || fn === 'acos') && Math.abs(x) > 1) throw err0();
+  return fromRadians(Math[fn](x), angle);
+}
+
+// fn: sin cos tan asin acos atan; angle: 'deg' | 'rad' | 'grd'
+function trig(fn, x, angle) {
+  return round10(rawTrig(fn, x, angle));
+}
+
+// fn: sinh cosh tanh asinh acosh atanh
+function hyper(fn, x) {
+  if (fn === 'acosh' && x < 1) throw err0();
+  if (fn === 'atanh' && Math.abs(x) > 1) throw err0();
+  return round10(Math[fn](x));
+}
+
+// (x, y) → (r, θ), com θ entre −180° e 180° no modo atual
+function toPolar(x, y, angle) {
+  return { r: round10(Math.hypot(x, y)), theta: round10(fromRadians(Math.atan2(y, x), angle)) };
+}
+
+function toRect(r, theta, angle) {
+  return { x: round10(r * rawTrig('cos', theta, angle)), y: round10(r * rawTrig('sin', theta, angle)) };
+}
+
+// ---------- horas e ângulos ----------
+// H,h → H,MMSSs (horas ou graus com minutos e segundos)
+function toHms(h) {
+  const total = Math.round(Math.abs(h) * 3600 * 1e6) / 1e6; // em segundos, sem o ruído do ponto flutuante
+  const hh = Math.floor(total / 3600);
+  const mm = Math.floor((total - hh * 3600) / 60);
+  const ss = total - hh * 3600 - mm * 60;
+  return Math.sign(h) * round10(hh + mm / 100 + ss / 10000);
+}
+
+function fromHms(h) {
+  const v = Math.abs(h);
+  const hh = Math.trunc(v);
+  const rest = Math.round((v - hh) * 100 * 1e8) / 1e8;
+  const mm = Math.trunc(rest);
+  const ss = (rest - mm) * 100;
+  return Math.sign(h) * round10(hh + mm / 60 + ss / 3600);
+}
+
+function toRad(deg) {
+  return round10((deg * Math.PI) / 180);
+}
+
+function toDeg(rad) {
+  return round10((rad * 180) / Math.PI);
+}
+
+// ---------- fatorial (gama) e contagem ----------
+const LANCZOS = [
+  0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+  12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
+];
+
+function gamma(z) {
+  if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gamma(1 - z));
+  if (z > 172) return Infinity;
+  const x = z - 1;
+  let a = LANCZOS[0];
+  for (let i = 1; i < LANCZOS.length; i++) a += LANCZOS[i] / (x + i);
+  const t = x + 7.5;
+  const half = Math.pow(t, (x + 0.5) / 2); // a potência em duas metades não estoura antes da hora
+  return Math.sqrt(2 * Math.PI) * half * Math.exp(-t) * half * a;
+}
+
+// x! = Γ(x + 1); exato para inteiros. Inteiro negativo não tem gama: Error 0.
+function factorial(x) {
+  if (Number.isInteger(x)) {
+    if (x < 0) throw err0();
+    let r = 1;
+    for (let k = 2; k <= x && r <= OVERFLOW; k++) r *= k;
+    return r > OVERFLOW ? Infinity : round10(r);
+  }
+  return round10(gamma(x + 1));
+}
+
+function checkCount(y, x) {
+  if (!Number.isInteger(y) || !Number.isInteger(x) || y < 0 || x < 0 || x > y || y >= 1e10) throw err0();
+}
+
+function combinations(y, x) {
+  checkCount(y, x);
+  const k = Math.min(x, y - x);
+  let r = 1;
+  for (let i = 1; i <= k; i++) {
+    r = (r * (y - k + i)) / i;
+    if (r > OVERFLOW) return Infinity;
+  }
+  return round10(r);
+}
+
+function permutations(y, x) {
+  checkCount(y, x);
+  let r = 1;
+  for (let i = 0; i < x; i++) {
+    r *= y - i;
+    if (r > OVERFLOW) return Infinity;
+  }
+  return round10(r);
+}
+
+function log10(x) {
+  if (x <= 0) throw err0();
+  return round10(Math.log10(x));
+}
+
+function pow10(x) {
+  return round10(Math.pow(10, x));
+}
+
+return { OVERFLOW, clampResult, trig, hyper, toPolar, toRect, toHms, fromHms, toRad, toDeg, factorial, combinations, permutations, log10, pow10 };
+})();
+
+const __m_sciformat = (() => {
+// Visor das HP-10C e 11C: FIX, SCI, ENG e a digitação. Ficha: docs/referencia/hp10c-11c.md, §3.
+// O arredondamento é feito sobre os 10 dígitos decimais do número (como na máquina), não sobre o binário.
+const MARKS = { br: { dec: ',', thou: '.' }, us: { dec: '.', thou: ',' } };
+const MAX_DIGITS = 10;
+const MAX_SCI = 6; // casas depois do primeiro dígito no científico (mantissa de 7 dígitos)
+
+const group = (int, locale) => int.replace(/\B(?=(\d{3})+(?!\d))/g, MARKS[locale].thou);
+const expText = (e) => (e < 0 ? '-' : '') + String(Math.abs(e)).padStart(2, '0');
+const pow10Int = (e) => Math.floor(e / 3) * 3;
+
+// |x| em 10 dígitos significativos: d = "dddddddddd", e = expoente do primeiro dígito.
+function parts(x) {
+  const [m, e] = Math.abs(x).toExponential(MAX_DIGITS - 1).split('e');
+  return { d: m.replace('.', ''), e: Number(e) };
+}
+
+// Arredonda (meio para cima) para `n` dígitos significativos; devolve a nova sequência e o novo expoente.
+function roundSig({ d, e }, n) {
+  if (n >= d.length) return { d: d.padEnd(n, '0'), e };
+  let head = d.slice(0, n);
+  if (d[n] >= '5') {
+    head = (BigInt(head || '0') + 1n).toString().padStart(n, '0');
+    if (head.length > n) return { d: head.slice(0, n) || head, e: e + 1 }; // 999… virou 1000…
+  }
+  return { d: head, e };
+}
+
+// Mantissa e expoente do científico (eng = expoente múltiplo de 3). `digits` é o número pedido em SCI n / ENG n.
+function exponential(x, digits, eng, locale) {
+  const base = parts(x);
+  const shown = Math.min(digits, MAX_SCI) + 1;
+  let r = roundSig(base, Math.min(digits, MAX_DIGITS - 1) + 1);
+  let count = shown;
+  if (r.e > 99) { // o arredondamento passaria de e99 (estouro): mostra os 7 dígitos sem arredondar
+    r = base;
+    count = MAX_SCI + 1;
+    eng = false;
+  }
+  const e = eng ? pow10Int(r.e) : r.e;
+  const intLen = r.e - e + 1;
+  const total = Math.max(count, intLen);
+  const d = r.d.slice(0, count).padEnd(total, '0');
+  const sign = x < 0 ? '-' : '';
+  return `${sign}${d.slice(0, intLen)}${MARKS[locale].dec}${d.slice(intLen)} ${expText(e)}`;
+}
+
+function fixed(x, digits, locale) {
+  const sign = x < 0 ? '-' : '';
+  if (x === 0) return '0' + MARKS[locale].dec + '0'.repeat(digits);
+  const base = parts(x);
+  // o primeiro dígito significativo não apareceria nem arredondando: científico (a confirmar o limite exato)
+  const sig = base.e + 1 + digits;
+  let r;
+  if (sig < 0 || (sig === 0 && base.d[0] < '5')) return exponential(x, digits, false, locale);
+  if (sig === 0) r = { d: '1', e: base.e + 1 };
+  else r = roundSig(base, Math.min(sig, MAX_DIGITS));
+  if (r.e >= MAX_DIGITS) return exponential(x, digits, false, locale);
+  const intLen = Math.max(r.e + 1, 1);
+  const decimals = Math.min(digits, MAX_DIGITS - intLen);
+  const all = r.e >= 0 ? r.d.padEnd(intLen + decimals, '0') : ('0'.repeat(-r.e) + r.d).padEnd(intLen + decimals, '0');
+  return sign + group(all.slice(0, intLen), locale) + MARKS[locale].dec + all.slice(intLen, intLen + decimals);
+}
+
+// fmt = { mode: 'fix' | 'sci' | 'eng', digits: 0..9 }
+function formatDisplay(x, fmt, locale = 'br') {
+  if (fmt.mode === 'fix') return fixed(x, fmt.digits, locale);
+  if (x === 0) return '0' + MARKS[locale].dec + '0'.repeat(Math.min(fmt.digits, MAX_SCI)) + ' 00';
+  return exponential(x, fmt.digits, fmt.mode === 'eng', locale);
+}
+
+// Valor de X depois do RND: arredondado como o formato atual o mostra.
+function roundToDisplay(x, fmt) {
+  if (x === 0) return 0;
+  if (fmt.mode === 'fix') {
+    const text = fixed(x, fmt.digits, 'us');
+    return Number(text.includes(' ') ? text.replace(' ', 'e') : text.replace(/,/g, ''));
+  }
+  const r = roundSig(parts(x), fmt.digits + 1);
+  return Math.sign(x) * Number(`${r.d[0]}.${r.d.slice(1)}e${r.e}`);
+}
+
+// Número sendo digitado (texto de Stack.entryText(), com 'e' no expoente). `dot` = a 10C mostra o ponto no fim.
+function formatEntry(entryText, locale = 'br', dot = false) {
+  const [mant, exp] = entryText.split('e');
+  const sign = mant.startsWith('-') ? '-' : '';
+  const [int, frac] = mant.slice(sign.length).split('.');
+  const mark = frac !== undefined || dot ? MARKS[locale].dec : '';
+  const text = sign + group(int, locale) + mark + (frac ?? '');
+  if (exp === undefined) return text;
+  const neg = exp.startsWith('-');
+  return `${text} ${neg ? '-' : ''}${exp.replace('-', '').padStart(2, '0')}`;
+}
+
+return { formatDisplay, roundToDisplay, formatEntry };
+})();
+
+const __m_programsci = (() => {
+// Instruções das HP-10C e 11C: montagem das teclas (teclado e programa usam o mesmo caminho), linhas de programa,
+// ISG/DSE e memória.
+// Uma instrução é a lista de teclas que a formam, sem os prefixos desnecessários (ex.: ['gsb','sqrt'] = GSB A).
+// Ficha: docs/referencia/hp10c-11c.md, §10 e §11.
+
+const { round10 } = __m_number;
+
+const LABEL_KEYS = { sqrt: 'A', exp: 'B', pow10: 'C', yx: 'D', recip: 'E' };
+const REG_FN = { plus: 'add', minus: 'sub', times: 'mul', divide: 'div' };
+const HYP_KEYS = ['sin', 'cos', 'tan'];
+const isDigit = (id) => /^[0-9]$/.test(id);
+const isPrefix = (id) => id === 'f' || id === 'g';
+
+// Cada leitor recebe as teclas que vêm depois da operação e devolve:
+// undefined = faltam teclas; null = a última tecla não serve; objeto = argumento completo.
+function regArg(op, rest, p) {
+  let i = 0;
+  const fn = op === 'sto' ? REG_FN[rest[0]] ?? null : null;
+  if (fn) i = 1;
+  const key = rest[i];
+  if (key === undefined) return undefined;
+  if (isDigit(key)) return { fn, target: Number(key) };
+  const indirect = p.keyById.get(key)?.ops.f;
+  if (indirect === 'ind') return { fn, target: 'ind' };
+  // aritmética direta só em R0-R9; RI não aceita aritmética (ficha §8)
+  if (p.regCount > 10 && !fn && key === 'dot') {
+    if (rest[i + 1] === undefined) return undefined;
+    return isDigit(rest[i + 1]) ? { fn, target: 10 + Number(rest[i + 1]) } : null;
+  }
+  if (!fn && indirect === 'idx') return { fn, target: 'I' };
+  if (!fn && op === 'sto' && indirect === 'ran') return { fn, target: 'ran' };
+  if (!fn && op === 'rcl' && p.rclSigma && key === 'sigma') return { fn, target: 'sigma' };
+  return null;
+}
+
+const labelOf = (key) => (isDigit(key) ? key : LABEL_KEYS[key] ?? null);
+const lineNumber = (digits, size) => {
+  if (!digits.every(isDigit)) return null;
+  return digits.length < size ? undefined : { line: Number(digits.join('')) };
+};
+
+function branchArg(op, rest, p) {
+  const key = rest[0];
+  if (key === undefined) return undefined;
+  if (op === 'gto' && key === 'dot') {
+    const n = lineNumber(rest.slice(1), p.lineDigits);
+    return n && { goto: n.line };
+  }
+  if (!p.labels) return lineNumber(rest, p.lineDigits); // 10C: GTO nn
+  if (p.keyById.get(key)?.ops.f === 'idx') return { indirect: true };
+  const label = labelOf(key);
+  return label && { label };
+}
+
+const digitArg = (rest) => (rest[0] === undefined ? undefined : isDigit(rest[0]) ? { n: Number(rest[0]) } : null);
+
+const READERS = {
+  sto: (rest, p) => regArg('sto', rest, p),
+  rcl: (rest, p) => regArg('rcl', rest, p),
+  gsb: (rest, p) => branchArg('gsb', rest, p),
+  gto: (rest, p) => branchArg('gto', rest, p),
+  lbl: (rest) => { if (rest[0] === undefined) return undefined; const label = labelOf(rest[0]); return label && { label }; },
+  fix: digitArg, sci: digitArg, eng: digitArg, sf: digitArg, cf: digitArg, ftest: digitArg,
+  hyp: (rest) => (rest[0] === undefined ? undefined : HYP_KEYS.includes(rest[0]) ? { fn: rest[0] } : null),
+  ahyp: (rest) => (rest[0] === undefined ? undefined : HYP_KEYS.includes(rest[0]) ? { fn: rest[0] } : null),
+};
+
+// Estado da sequência de teclas `keys`:
+//   { state: 'more', shift }        faltam teclas
+//   { state: 'done', op, arg, line }
+//   { state: 'restart', keys }      o prefixo foi abandonado: recomeça com estas teclas
+//   { state: 'cancel' }             nada a fazer
+function parse(keys, p) {
+  const key = (id) => p.keyById.get(id);
+  const n = keys.length;
+  // f CLEAR PREFIX desiste de qualquer sequência começada
+  if (n >= 2 && keys[n - 2] === 'f' && key(keys[n - 1])?.ops.f === 'clearPrefix') {
+    return { state: 'done', op: 'clearPrefix', arg: null, line: ['f', keys[n - 1]] };
+  }
+  let i = 0;
+  let shift = null;
+  while (i < n && isPrefix(keys[i])) shift = keys[i++]; // f depois de f ou g: vale o último
+  if (i >= n) return { state: 'more', shift };
+  const head = keys[i++];
+  const op = key(head)?.ops[shift ?? 'none'];
+  if (op === undefined) return { state: 'cancel' };
+  if (/^label[A-E]$/.test(op)) {
+    return { state: 'done', op: 'gsb', arg: { label: op.at(-1) }, line: ['gsb', head] };
+  }
+  if (op === 'idx' || op === 'ind') return { state: 'cancel' }; // I e (i) só valem depois de STO, RCL, GTO e GSB
+  const start = shift ? [shift, head] : [head];
+  const read = READERS[op];
+  if (!read) return { state: 'done', op, arg: null, line: start };
+
+  const rest = [];
+  for (; i < n; i++) {
+    if (keys[i] === 'f') continue; // prefixo desnecessário
+    if (keys[i] === 'g') return { state: 'restart', keys: keys.slice(i) };
+    rest.push(keys[i]);
+    const arg = read(rest, p);
+    if (arg) return { state: 'done', op, arg, line: [...start, ...rest] };
+    if (arg === null) return { state: 'restart', keys: keys.slice(keys[i - 1] === 'f' ? i - 1 : i) };
+  }
+  return { state: 'more', shift: isPrefix(keys[n - 1]) ? keys[n - 1] : null };
+}
+
+// A linha está completa?
+function lineDone(rec, p) {
+  return parse(rec, p).state === 'done';
+}
+
+// Funções que nunca viram linha de programa (11C p.88; 10C p.76).
+const NOT_PROGRAMMABLE = new Set(['pr', 'sst', 'bst', 'bsp', 'clearPrgm', 'clearPrefix', 'mem', 'user']);
+const programmable = (ins) => !NOT_PROGRAMMABLE.has(ins.op) && ins.arg?.goto === undefined;
+
+// Linha válida em um estado salvo: teclas do modelo, instrução completa, programável e escrita sem prefixo sobrando.
+function validLine(line, p) {
+  if (!Array.isArray(line) || line.length === 0 || !line.every((k) => typeof k === 'string' && p.keyById.has(k))) return false;
+  const r = parse(line, p);
+  return r.state === 'done' && programmable(r) && r.line.join(' ') === line.join(' ');
+}
+
+// Código de uma tecla: linha 1-4 e coluna 1-9 e 0 do teclado original; os dígitos valem o próprio dígito.
+function keyCode(id, p) {
+  if (isDigit(id)) return Number(id);
+  const k = p.keyById.get(id);
+  const row = k.row < 4 ? k.row + 1 : k.row - 3;
+  const col = k.row < 4 ? k.col + 1 : k.col + 6;
+  return row * 10 + (col % 10);
+}
+
+// Texto do visor para a linha n: "001-42,21,11", "002- 43 11", "004-  20" (10C: 2 dígitos e sem vírgulas).
+function lineText(n, line, p) {
+  const tag = String(n).padStart(p.lineDigits, '0') + '-';
+  if (!line) return tag;
+  const codes = line.map((id) => keyCode(id, p));
+  // 10C: o número da linha do GTO é um só elemento ("22 07")
+  if (!p.labels && line[0] === 'gto') codes.splice(1, codes.length - 1, line.slice(1).join(''));
+  const two = (c) => String(c).padStart(2, ' ');
+  if (codes.length === 1) return `${tag}  ${codes[0]}`;
+  if (codes.length === 2) return `${tag} ${two(codes[0])} ${two(codes[1])}`;
+  return tag + codes.map(two).join(p.labels ? ',' : ' ');
+}
+
+// Número de controle nnnnn.xxxyy: contador, alvo (3 casas) e passo (2 casas; ausente = 1). Ficha §11.2.
+function loopStep(v, sign) {
+  const abs = Math.abs(v);
+  const n = Math.trunc(abs);
+  const text = abs.toPrecision(10);
+  const frac = text.includes('e') ? '' : text.split('.')[1] ?? ''; // casas decimais como a máquina as guarda
+  const five = Number((frac + '00000').slice(0, 5));
+  const target = Math.floor(five / 100);
+  const step = five % 100 || 1;
+  const next = (v < 0 ? -n : n) + sign * step;
+  // junta o novo contador às mesmas casas, arredondando no 10º dígito (meio para cima)
+  const places = Math.max(0, 10 - String(Math.abs(next)).length);
+  const kept = Math.round(Number('0.' + (frac || '0')) * 10 ** places + 1e-6) / 10 ** places;
+  const value = (next < 0 ? -1 : 1) * round10(Math.abs(next) + kept);
+  return { value, next, target };
+}
+
+function isgStep(v) {
+  const r = loopStep(v, 1);
+  return { value: r.value, skip: r.next > r.target };
+}
+
+function dseStep(v) {
+  const r = loopStep(v, -1);
+  return { value: r.value, skip: r.next <= r.target };
+}
+
+const STOP = ['gto', '0', '0']; // a 10C preenche a memória livre com GTO 00
+
+// Memória de programa vazia: nenhuma linha (11C) ou o bloco inicial de GTO 00 (10C).
+function emptyProgram(p) {
+  return p.editMode === 'overwrite' ? Array.from({ length: p.baseLines }, () => [...STOP]) : [];
+}
+
+// Mais um bloco de 7 linhas (10C).
+const growProgram = (prog) => prog.concat(Array.from({ length: 7 }, () => [...STOP]));
+
+// Tamanho de memória possível para o modelo.
+function validSize(length, p) {
+  if (length > p.maxLines) return false;
+  return p.editMode !== 'overwrite' || (length >= p.baseLines && (length - p.baseLines) % 7 === 0);
+}
+
+// Memória compartilhada: `lines` linhas (ocupadas na 11C, alocadas na 10C) → linhas livres antes da próxima conversão,
+// registradores que restam e o nome do próximo a ser convertido.
+function memInfo(lines, p) {
+  const converted = Math.max(0, Math.ceil((lines - p.baseLines) / 7));
+  const regs = p.regCount - converted;
+  const next = regs > 0 ? (regs > 10 ? '.' + (regs - 11) : String(regs - 1)) : '';
+  return { free: p.baseLines + 7 * converted - lines, regs, next };
+}
+
+return { isPrefix, parse, lineDone, programmable, validLine, keyCode, lineText, isgStep, dseStep, emptyProgram, growProgram, validSize, memInfo };
+})();
+
+const __m_enginesci = (() => {
+// Motor das científicas (HP-11C e HP-10C): RPN de 4 níveis, registradores, estatística e visor FIX/SCI/ENG.
+// O que muda entre os modelos é dado do perfil (profiles.js e keymapsci.js). Ficha: docs/referencia/hp10c-11c.md.
+// Segue a interface dos outros motores (press, state, serialize, restore...).
+const { Stack } = __m_stack;
+const { Registers } = __m_registers;
+const { CalcError } = __m_errors;
+const { getProfile, hasProfile } = __m_profiles;
+const { accumulate, means, deviations, regression } = __m_stats;
+const { OVERFLOW, clampResult, trig, hyper, toPolar, toRect, toHms, fromHms, toRad, toDeg, factorial, combinations, permutations, log10, pow10 } = __m_scimath;
+const { formatDisplay, formatEntry, roundToDisplay } = __m_sciformat;
+const { parse, memInfo, isPrefix, programmable, validLine, validSize, emptyProgram, growProgram, lineText, isgStep, dseStep } = __m_programsci;
+
+const VERSION = 1;
+const MAX_TAPE = 200;
+const MAX_BUF = 8;
+const MAX_RETURNS = 4; // sub-rotinas aninhadas (a 5ª dá Error 5)
+const MAX_RUN = 100000; // passos por execução: evita travar a tela num laço sem fim
+const MAX_PAUSES = 100; // idem para um laço que só pausa
+const LABELS = ['A', 'B', 'C', 'D', 'E']; // nas teclas de LABEL_ROW
+const LABEL_ROW = ['sqrt', 'exp', 'pow10', 'yx', 'recip']; // as teclas que viram A-E no modo USER
+const ENTRY_OPS = /^(d[0-9]|dot|eex|chs|bsp)$/; // não encerram a digitação por si
+const bad = () => new Error('estado salvo inválido');
+const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= OVERFLOW;
+
+// ---------- tabelas de operações ----------
+// Cada função recebe o motor e o argumento. Quem está em TAPE também vai para a fita.
+const unary = (fn) => (e) => e.stack.applyUnary((x) => e._fin(fn(x, e)));
+const binary = (fn) => (e) => e.stack.applyBinary((y, x) => e._fin(fn(y, x, e)));
+const keepY = (fn) => (e) => e.stack.applyKeepY((y, x) => e._fin(fn(y, x, e)));
+const err0 = () => { throw new CalcError(0); };
+
+const MATH = {
+  add: binary((y, x) => y + x),
+  sub: binary((y, x) => y - x),
+  mul: binary((y, x) => y * x),
+  div: binary((y, x) => (x === 0 ? err0() : y / x)),
+  yx: binary((y, x) => ((y === 0 && x <= 0) || (y < 0 && !Number.isInteger(x)) ? err0() : Math.pow(y, x))),
+  perm: binary((y, x) => permutations(y, x)),
+  comb: binary((y, x) => combinations(y, x)),
+  pct: keepY((y, x) => (y * x) / 100),
+  dpct: keepY((y, x) => (y === 0 ? err0() : ((x - y) / y) * 100)),
+  sqrt: unary((x) => (x < 0 ? err0() : Math.sqrt(x))),
+  sq: unary((x) => x * x),
+  recip: unary((x) => (x === 0 ? err0() : 1 / x)),
+  exp: unary((x) => Math.exp(x)),
+  ln: unary((x) => (x <= 0 ? err0() : Math.log(x))),
+  log: unary((x) => log10(x)),
+  pow10: unary((x) => pow10(x)),
+  abs: unary((x) => Math.abs(x)),
+  int: unary((x) => Math.trunc(x)),
+  frac: unary((x) => x - Math.trunc(x)),
+  rnd: unary((x, e) => roundToDisplay(x, e.fmt)),
+  sin: unary((x, e) => trig('sin', x, e.angle)),
+  cos: unary((x, e) => trig('cos', x, e.angle)),
+  tan: unary((x, e) => trig('tan', x, e.angle)),
+  asin: unary((x, e) => trig('asin', x, e.angle)),
+  acos: unary((x, e) => trig('acos', x, e.angle)),
+  atan: unary((x, e) => trig('atan', x, e.angle)),
+  toHms: unary((x) => toHms(x)),
+  fromHms: unary((x) => fromHms(x)),
+  toRad: unary((x) => toRad(x)),
+  toDeg: unary((x) => toDeg(x)),
+  fact: unary((x) => factorial(x)), // 11C: x! e gama
+  nfact: unary((x) => (!Number.isInteger(x) || x < 0 ? err0() : factorial(x))), // 10C: só n!
+  hyp: (e, { fn }) => unary((x) => hyper(fn + 'h', x))(e),
+  ahyp: (e, { fn }) => unary((x) => hyper('a' + fn + 'h', x))(e),
+  toPolar: (e) => e._pair((x, y) => { const p = toPolar(x, y, e.angle); return [p.r, p.theta]; }),
+  toRect: (e) => e._pair((r, theta) => { const p = toRect(r, theta, e.angle); return [p.x, p.y]; }),
+  sigmaPlus: (e) => e._sigma(1),
+  sigmaMinus: (e) => e._sigma(-1),
+  mean: (e) => { const m = means(e._statRegs()); e._two(m.x, m.y); },
+  sdev: (e) => { const s = deviations(e._statRegs()); e._two(s.x, s.y); },
+  linReg: (e) => { const g = regression(e._statRegs()); e._two(g.A, g.B); }, // X = intercepto, Y = inclinação
+  estY: (e) => e._estimate((g, x) => g.A + g.B * x),
+  estX: (e) => e._estimate((g, y) => (g.B === 0 ? (() => { throw new CalcError(2); })() : (y - g.A) / g.B)),
+};
+
+const OPS = {
+  ...MATH,
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => ['d' + d, (e) => e._entry((s) => s.digit(String(d)))])),
+  dot: (e) => e._entry((s) => s.dot()),
+  eex: (e) => e._eex(),
+  chs: (e) => e._chs(),
+  bsp: (e) => (e.stack.entering ? e._entry((s) => s.backspace()) : e.stack.clx()),
+  clx: (e) => e.stack.clx(),
+  enter: (e) => e.stack.enter(),
+  swap: (e) => e.stack.swap(),
+  rdown: (e) => e.stack.rollDown(),
+  rup: (e) => e.stack.rollUp(),
+  lstx: (e) => e.stack.recall(e.stack.lastX),
+  pi: (e) => e.stack.recall(3.141592654),
+  ran: (e) => e.stack.recall(e._random()),
+  clearStats: (e) => e._clearStats(),
+  clearReg: (e) => e._clearReg(),
+  clearPrefix: (e) => { e.temp = Math.abs(e.stack.x).toExponential(9).replace(/e.*|\./g, ''); },
+  sto: (e, a) => e._store(a),
+  rcl: (e, a) => e._recall(a),
+  swapIdx: (e) => { const x = e.stack.x; e.stack.setResult(e.idx); e.idx = x; },
+  swapInd: (e) => { const n = e._indirect(); const x = e.stack.x; e.stack.setResult(e._get(n)); e._set(n, x); },
+  fix: (e, { n }) => { e.fmt = { mode: 'fix', digits: n }; },
+  sci: (e, { n }) => { e.fmt = { mode: 'sci', digits: n }; },
+  eng: (e, { n }) => { e.fmt = { mode: 'eng', digits: n }; },
+  deg: (e) => { e.angle = 'deg'; },
+  rad: (e) => { e.angle = 'rad'; },
+  grd: (e) => { e.angle = 'grd'; },
+  user: (e) => { e.user = !e.user; },
+  mem: (e) => { e.temp = e._memText(); },
+  // ---------- programação ----------
+  lbl: () => {},
+  gsb: (e, a) => e._gsb(a),
+  gto: (e, a) => e._gto(a),
+  rtn: (e) => e._rtn(),
+  rs: (e) => { if (e.running) e.halt = true; else e._run(); },
+  sst: (e) => e._step(),
+  bst: (e) => { e.pc = e.pc > 0 ? e.pc - 1 : e.prog.length; },
+  pse: (e) => { if (e.running) e._pause(formatDisplay(e.stack.x, e.fmt, e.locale)); },
+  pr: (e) => { e.prgm = true; },
+  clearPrgm: (e) => { e.pc = 0; e.ret = []; }, // em RUN só volta à linha 000
+  testLe: (e) => e._test(e.stack.x <= e.stack.y),
+  testGt: (e) => e._test(e.stack.x > e.stack.y),
+  testNe: (e) => e._test(e.stack.x !== e.stack.y),
+  testEq: (e) => e._test(e.stack.x === e.stack.y),
+  testLt0: (e) => e._test(e.stack.x < 0),
+  testGt0: (e) => e._test(e.stack.x > 0),
+  testNe0: (e) => e._test(e.stack.x !== 0),
+  testEq0: (e) => e._test(e.stack.x === 0),
+  sf: (e, { n }) => { e._flag(n); e.flags[n] = true; },
+  cf: (e, { n }) => { e._flag(n); e.flags[n] = false; },
+  ftest: (e, { n }) => { e._flag(n); e._test(e.flags[n]); },
+  isg: (e) => e._loop(isgStep),
+  dse: (e) => e._loop(dseStep),
+};
+
+// Operações resolvidas na montagem da instrução (programsci.parse).
+const PARSED = new Set(['labelA', 'labelB', 'labelC', 'labelD', 'labelE', 'idx', 'ind']);
+const supportsOp = (op) => op in OPS || PARSED.has(op);
+
+// Rótulo da fita (o nome impresso na tecla) para as operações que calculam.
+const TAPE = new Set([...Object.keys(MATH), 'pi', 'ran', 'lstx', 'sto', 'rcl', 'swapIdx', 'swapInd']);
+
+class EngineSci {
+  constructor(opts = {}) {
+    this.profile = opts.profile ?? '11c';
+    this.locale = opts.locale ?? 'br';
+    this.mode = 'rpn';
+    const p = getProfile(this.profile);
+    this.stack = new Stack();
+    this.regs = new Registers(p.regCount);
+    this.idx = 0; // registrador I
+    this.fmt = { mode: 'fix', digits: 4 };
+    this.angle = 'deg';
+    this.user = false;
+    this.buf = []; // teclas da instrução em montagem
+    this.temp = null; // texto momentâneo (mantissa, MEM) até a próxima tecla
+    this.error = null;
+    this.tape = [];
+    this.tokens = [];
+    this.prog = emptyProgram(p);
+    this.pc = 0;
+    this.prgm = false;
+    this.ret = [];
+    this.flags = [false, false];
+    this.seed = 0;
+    this.pauses = [];
+    this.running = false;
+    this.halt = false;
+    this.overflowed = false;
+    this.stepEntry = false; // o número em digitação veio de um SST
+  }
+
+  get keyById() {
+    return getProfile(this.profile).keyById;
+  }
+
+  // ---------- estado ----------
+  get state() {
+    const p = getProfile(this.profile);
+    const s = this.stack;
+    const text = (v) => formatDisplay(v, this.fmt, this.locale);
+    const regs = this.regs.values();
+    const free = memInfo(this.prog.length, p).regs;
+    const last = this.buf[this.buf.length - 1];
+    return {
+      display: this._display(),
+      profile: this.profile,
+      mode: 'rpn',
+      parens: 0,
+      stack: { x: s.x, y: s.y, z: s.z, t: s.t, lastX: s.lastX },
+      texts: { x: text(s.x), y: text(s.y), z: text(s.z), t: text(s.t), lastX: text(s.lastX), regs: regs.map((v, n) => (n < free ? text(v) : '—')), idx: text(this.idx) },
+      regs,
+      idx: this.idx,
+      fin: null,
+      begin: false,
+      compound: false,
+      dmy: false,
+      prgm: this.prgm,
+      pc: this.pc,
+      shift: isPrefix(last) ? last : null,
+      pending: this.buf.length && !isPrefix(last) ? parse(this.buf, p).state : null,
+      decimals: this.fmt.digits,
+      fmt: { ...this.fmt },
+      angle: this.angle,
+      user: this.user,
+      flags: [...this.flags],
+      locale: this.locale,
+      error: this.error ? { ...this.error } : null,
+      tape: this.tape.map((r) => ({ ...r })),
+      undo: false,
+    };
+  }
+
+  _display() {
+    if (this.error) return 'Error ' + this.error.code;
+    if (this.temp !== null) return this.temp;
+    if (this.prgm) return lineText(this.pc, this.prog[this.pc - 1], getProfile(this.profile));
+    if (this.stack.entering) return formatEntry(this.stack.entryText(), this.locale, getProfile(this.profile).entryDot);
+    return formatDisplay(this.stack.x, this.fmt, this.locale);
+  }
+
+  setLocale(locale) {
+    if (locale !== 'br' && locale !== 'us') throw new Error('formato desconhecido: ' + locale);
+    this.locale = locale;
+  }
+
+  reset() {
+    Object.assign(this, new EngineSci({ locale: this.locale, profile: this.profile }));
+  }
+
+  loadValue(v) {
+    if (this.error || this.prgm) return;
+    this.buf = [];
+    this.temp = null;
+    this.stack.recall(Number(v));
+  }
+
+  // ⌫ do teclado do PC
+  backspace() {
+    this.temp = null;
+    this.buf = [];
+    if (this.error) {
+      this.error = null;
+      return;
+    }
+    const ins = { op: 'bsp', arg: null, line: ['bsp'] };
+    if (!this.prgm) this._guard(() => this._execute(ins));
+    else if (getProfile(this.profile).editMode === 'insert') this._guard(() => this._program(ins));
+  }
+
+  takePauses() {
+    return this.pauses.splice(0);
+  }
+
+  // ---------- teclas ----------
+  press(id) {
+    if (!this.keyById.has(id)) throw new Error('tecla desconhecida: ' + id);
+    if (id === 'on') return; // a tecla ON é da interface
+    this.temp = null;
+    if (this.error) {
+      this.error = null;
+      this.buf = [];
+      return;
+    }
+    this._guard(() => this._key(id));
+  }
+
+  _guard(fn) {
+    try {
+      fn();
+    } catch (e) {
+      if (!(e instanceof CalcError)) throw e;
+      this.error = { code: e.code, message: getProfile(this.profile).messages[e.code] ?? e.message };
+      this.buf = [];
+      this.tokens = [];
+      this.running = false;
+    }
+  }
+
+  _key(id) {
+    const p = getProfile(this.profile);
+    // modo USER: nas 5 teclas de cima, a primária roda o rótulo e f + tecla faz a conta
+    if (this.user && LABEL_ROW.includes(id) && this.buf.length === 0) this.buf = ['gsb', id];
+    else if (this.user && LABEL_ROW.includes(id) && this.buf.length === 1 && this.buf[0] === 'f') this.buf = [id];
+    else this.buf.push(id);
+    let r = parse(this.buf, p);
+    while (r.state === 'restart') {
+      this.buf = r.keys;
+      r = parse(this.buf, p);
+    }
+    if (r.state === 'more') {
+      if (this.buf.length > MAX_BUF) this.buf = this.buf.slice(-1);
+      return;
+    }
+    this.buf = [];
+    if (r.state !== 'done') return;
+    if (this.prgm) this._program(r);
+    else this._execute(r);
+  }
+
+  _execute(ins) {
+    const run = OPS[ins.op];
+    if (!run) return;
+    // SST em sequência continua o número que as próprias linhas estão digitando
+    if (!ENTRY_OPS.test(ins.op) && !(ins.op === 'sst' && this.stepEntry)) this._commit();
+    const fromKeyboard = !this.running;
+    if (fromKeyboard && ins.op !== 'sst') this.stepEntry = false;
+    run(this, ins.arg);
+    if (fromKeyboard && (TAPE.has(ins.op) || ins.op === 'rs' || ins.op === 'gsb')) this._record(ins);
+  }
+
+  // ---------- programação ----------
+  // Modo PRGM: as funções não programáveis agem; o resto vira linha.
+  _program(ins) {
+    if (programmable(ins)) {
+      this._write(ins.line);
+      return;
+    }
+    switch (ins.op) {
+      case 'pr':
+        this.prgm = false;
+        this.stack.liftEnabled = true;
+        if (getProfile(this.profile).runResetsPc) this.pc = 0;
+        break;
+      case 'sst':
+        this.pc = this.pc < this.prog.length ? this.pc + 1 : 0;
+        break;
+      case 'bst':
+        this.pc = this.pc > 0 ? this.pc - 1 : this.prog.length;
+        break;
+      case 'bsp': // só a 11C apaga linhas
+        if (getProfile(this.profile).editMode === 'insert' && this.pc > 0) {
+          this.prog.splice(--this.pc, 1);
+          this._shrink();
+        }
+        break;
+      case 'clearPrgm':
+        this.prog = emptyProgram(getProfile(this.profile));
+        this.pc = 0;
+        this.ret = [];
+        break;
+      case 'gto':
+        this._goLine(ins.arg.goto);
+        break;
+      case 'mem':
+        this.temp = this._memText();
+        break;
+      case 'user':
+        this.user = !this.user; // só a 11C tem a tecla
+        break;
+      default: // CLEAR PREFIX: nada a fazer
+    }
+  }
+
+  // Grava a instrução depois da linha atual: a 11C insere; a 10C substitui a linha seguinte.
+  _write(line) {
+    const p = getProfile(this.profile);
+    const insert = p.editMode === 'insert';
+    if ((insert ? this.prog.length : this.pc) >= p.maxLines) throw new CalcError(4);
+    const stored = [...line];
+    // SCI 8 e 9 e ENG 8 e 9 são guardados como 7 (11C p.68)
+    const op = stored[0] === 'f' ? p.keyById.get(stored[1]).ops.f : null;
+    if (p.storeSciAs7 && (op === 'sci' || op === 'eng') && Number(stored[2]) > 7) stored[2] = '7';
+    if (insert) this.prog.splice(this.pc, 0, stored);
+    else {
+      if (this.pc >= this.prog.length) this.prog = growProgram(this.prog);
+      this.prog[this.pc] = stored;
+    }
+    this.pc++;
+    this._shrink();
+  }
+
+  // Registradores convertidos em linhas perdem o valor.
+  _shrink() {
+    const p = getProfile(this.profile);
+    for (let n = memInfo(this.prog.length, p).regs; n < p.regCount; n++) this.regs.store(n, 0);
+  }
+
+  _goLine(n) {
+    if (n > this.prog.length) throw new CalcError(4);
+    this.pc = n;
+  }
+
+  // Linha do rótulo, procurando para baixo a partir da posição atual e voltando ao topo.
+  _findLabel(label) {
+    const at = LABELS.indexOf(label);
+    const wanted = `f sst ${at < 0 ? label : LABEL_ROW[at]}`;
+    const len = this.prog.length;
+    const from = Math.max(this.pc, 1) - 1;
+    for (let i = 0; i < len; i++) {
+      const n = (from + i) % len;
+      if (this.prog[n].join(' ') === wanted) return n + 1;
+    }
+    throw new CalcError(4);
+  }
+
+  // Destino de GTO e GSB: rótulo, linha (10C) ou RI (positivo = rótulo, negativo = linha).
+  _target(a) {
+    const line = a.line ?? a.goto;
+    if (line !== undefined) {
+      if (line > this.prog.length) throw new CalcError(4);
+      return line;
+    }
+    if (!a.indirect) return this._findLabel(a.label);
+    const n = Math.trunc(Math.abs(this.idx));
+    if (this.idx < 0) return this._target({ line: n });
+    if (n > 14) throw new CalcError(4);
+    return this._findLabel(n < 10 ? String(n) : LABELS[n - 10]);
+  }
+
+  _gto(a) {
+    this.pc = this._target(a);
+    if (this.running && this.pc === 0) this.halt = true; // a linha 00 manda parar
+  }
+
+  _gsb(a) {
+    if (this.running) {
+      const to = this._target(a);
+      if (this.ret.length >= MAX_RETURNS) throw new CalcError(5);
+      this.ret.push(this.pc);
+      this.pc = to;
+      return;
+    }
+    this.pc = this._target(a);
+    this.ret = []; // iniciar pelo teclado limpa retornos antigos
+    this._run();
+  }
+
+  _rtn() {
+    if (this.running && this.ret.length) this.pc = this.ret.pop();
+    else {
+      this.pc = 0;
+      this.ret = [];
+      if (this.running) this.halt = true;
+    }
+  }
+
+  // Executa a linha `n`; a próxima passa a ser n + 1 (a instrução pode mudar isso).
+  // Erro ou estouro deixam a calculadora na linha n.
+  _line(n) {
+    this.pc = n + 1;
+    this.overflowed = false;
+    try {
+      this._execute(parse(this.prog[n - 1], getProfile(this.profile)));
+    } catch (e) {
+      this.pc = n;
+      throw e;
+    }
+    if (this.overflowed) {
+      this.pc = n;
+      this.halt = true;
+    }
+  }
+
+  // R/S: roda a partir da linha atual (000 começa na 001). Fim da memória vale como RTN.
+  _run() {
+    if (!this.prog.length) return;
+    this.running = true;
+    this.halt = false;
+    this.pc = Math.max(this.pc, 1);
+    try {
+      for (let steps = 0; !this.halt && steps < MAX_RUN; steps++) {
+        if (this.pc > this.prog.length) this._rtn();
+        else this._line(this.pc);
+      }
+      if (this.pc > this.prog.length) this.pc = 0;
+    } finally {
+      this.running = false;
+      this.stack.commit(); // o fim do programa encerra a digitação
+    }
+  }
+
+  // SST em RUN: mostra a linha e executa só ela.
+  _step() {
+    if (this.running || !this.prog.length) return;
+    const n = Math.max(this.pc, 1);
+    if (n > this.prog.length) {
+      this.pc = 0;
+      return;
+    }
+    this._pause(lineText(n, this.prog[n - 1], getProfile(this.profile)));
+    this.running = true;
+    this.halt = false;
+    try {
+      this._line(n);
+      if (this.pc > this.prog.length) this.pc = 0;
+    } finally {
+      this.running = false;
+      this.stepEntry = this.stack.entering;
+    }
+  }
+
+  _pause(text) {
+    this.pauses.push(text);
+    if (this.pauses.length >= MAX_PAUSES) this.halt = true;
+  }
+
+  // Teste falso pula a linha seguinte (só dentro de um programa).
+  _test(ok) {
+    if (this.running && !ok) this.pc++;
+  }
+
+  _flag(n) {
+    if (n > 1) throw new CalcError(6);
+  }
+
+  _loop(step) {
+    const r = step(this.idx);
+    this.idx = this._fin(r.value);
+    this._test(!r.skip);
+  }
+
+  _commit() {
+    if (!this.stack.entering) return;
+    if (!this.running) this.tokens.push(formatEntry(this.stack.entryText(), this.locale));
+    this.stack.commit();
+  }
+
+  _record(ins) {
+    if (ins.op === 'gsb' && ins.arg.label) return this._push(`GSB ${ins.arg.label}`);
+    const key = this.keyById.get(ins.line.find((k) => !isPrefix(k) || ins.line.length === 1));
+    const pre = isPrefix(ins.line[0]) ? ins.line[0] : null;
+    let label = (pre ? key[pre] : key.label) ?? key.label;
+    const args = ins.line.slice(pre ? 2 : 1).map((k) => this.keyById.get(k).label);
+    if (args.length) label += ' ' + args.join(' ');
+    return this._push(label);
+  }
+
+  _push(label) {
+    this.tokens.push(label);
+    this.tape.push({ keys: this.tokens.join(' '), label, value: String(this.stack.x), text: formatDisplay(this.stack.x, this.fmt, this.locale) });
+    if (this.tape.length > MAX_TAPE) this.tape.shift();
+    this.tokens = [];
+  }
+
+  // ---------- entrada ----------
+  _entry(fn) {
+    fn(this.stack);
+    this.stack.x = clampResult(this.stack.x).value;
+  }
+
+  // EEX não aceita mantissa com mais de 7 inteiros nem menor que 0,000001 (ficha §3)
+  _eex() {
+    const s = this.stack;
+    if (s.entering && !s.entryText().includes('e')) {
+      const mant = s.entryText().replace('-', '');
+      if (mant.split('.')[0].length > 7 || (Number(mant) !== 0 && Number(mant) < 1e-6)) return;
+    }
+    this._entry((st) => st.eex());
+  }
+
+  _chs() {
+    const entering = this.stack.entering;
+    this._entry((s) => s.chs());
+    if (!entering) this.stack.liftEnabled = true;
+  }
+
+  // ---------- resultados ----------
+  _fin(v) {
+    const r = clampResult(v);
+    if (r.over) this.overflowed = true; // estouro para o programa em execução
+    return r.value;
+  }
+
+  // →P e →R: usam X e Y, devolvem os dois; LAST X guarda o X
+  _pair(fn) {
+    const s = this.stack;
+    const [x, y] = fn(s.x, s.y).map((v) => this._fin(v));
+    s.lastX = s.x;
+    s.setResult(x);
+    s.y = y;
+  }
+
+  // dois resultados, como se fossem digitados dois números (x̄, s, L.R., RCL Σ+)
+  _two(x, y) {
+    const fx = this._fin(x);
+    const fy = this._fin(y);
+    this.stack.recall(fy);
+    this.stack.recall(fx);
+  }
+
+  _random() {
+    // o manual não publica o algoritmo (ficha §6): gerador próprio, semente de 10 casas
+    const s = BigInt(Math.round(this.seed * 1e10));
+    this.seed = Number((s * 31415821n + 2113254321n) % 10000000000n) / 1e10;
+    return this.seed;
+  }
+
+  // ---------- estatística (R0 a R5) ----------
+  _statRegs() {
+    if (memInfo(this.prog.length, getProfile(this.profile)).regs < 6) throw new CalcError(3);
+    return this.regs.values().slice(0, 6);
+  }
+
+  _sigma(sign) {
+    const s = this.stack;
+    const next = accumulate(this._statRegs(), s.x, s.y, sign).map((v) => clampResult(v).value); // estouro sem Error 1
+    next.forEach((v, i) => this.regs.store(i, v));
+    s.lastX = s.x;
+    s.x = next[0];
+    s.liftEnabled = false;
+  }
+
+  _estimate(fn) {
+    const r = this._statRegs();
+    const g = regression(r);
+    if (r[0] * r[4] - r[3] * r[3] <= 0) throw new CalcError(2); // o r pediria divisão por zero
+    const s = this.stack;
+    const value = this._fin(fn(g, s.x));
+    s.lastX = s.x;
+    s.t = s.z;
+    s.z = s.y;
+    s.y = this._fin(g.r);
+    s.setResult(value);
+  }
+
+  _clearStats() {
+    for (let i = 0; i < 6 && i < memInfo(this.prog.length, getProfile(this.profile)).regs; i++) this.regs.store(i, 0);
+    const s = this.stack;
+    s.x = s.y = s.z = s.t = 0;
+  }
+
+  _clearReg() {
+    this.regs.clear();
+    this.idx = 0;
+    if (getProfile(this.profile).clearRegClearsStack) {
+      const lift = this.stack.liftEnabled;
+      this.stack.clearAll();
+      this.stack.liftEnabled = lift;
+    }
+  }
+
+  // ---------- registradores ----------
+  _check(n) {
+    if (n === 'I') return;
+    const p = getProfile(this.profile);
+    if (n >= memInfo(this.prog.length, p).regs) throw new CalcError(p.regError);
+  }
+
+  _get(n) {
+    this._check(n);
+    return n === 'I' ? this.idx : this.regs.recall(n);
+  }
+
+  _set(n, v) {
+    this._check(n);
+    if (n === 'I') this.idx = v;
+    else this.regs.store(n, v);
+  }
+
+  // (i): valor absoluto da parte inteira de RI; 0-19 = registradores, 20 = o próprio RI
+  _indirect() {
+    const p = getProfile(this.profile);
+    const n = Math.trunc(Math.abs(this.idx));
+    if (n === p.regCount) return 'I';
+    if (n > p.regCount) throw new CalcError(p.regError);
+    return n;
+  }
+
+  _store({ fn, target }) {
+    const x = this.stack.x;
+    if (target === 'ran') {
+      const a = Math.abs(x);
+      this.seed = a < 1 ? a : Number('0.' + a.toExponential(9).replace(/e.*|\./g, ''));
+    } else {
+      const n = target === 'ind' ? this._indirect() : target;
+      if (!fn) this._set(n, x);
+      else {
+        if (n === 'I') throw new CalcError(getProfile(this.profile).regError);
+        const old = this._get(n);
+        if (fn === 'div' && x === 0) throw new CalcError(0);
+        const v = { add: old + x, sub: old - x, mul: old * x, div: old / x }[fn];
+        const r = clampResult(v);
+        if (r.over) throw new CalcError(1);
+        this._set(n, r.value);
+      }
+    }
+    this.stack.liftEnabled = true;
+  }
+
+  _recall({ target }) {
+    if (target === 'sigma') {
+      const r = this._statRegs();
+      this._two(r[1], r[3]);
+      return;
+    }
+    this.stack.recall(this._get(target === 'ind' ? this._indirect() : target));
+  }
+
+  _memText() {
+    const p = getProfile(this.profile);
+    const m = memInfo(this.prog.length, p);
+    const two = (n) => String(n).padStart(2, '0');
+    return p.memText === 'alloc' ? `P-${two(this.prog.length)} r-${two(m.regs)}` : `p-${two(m.free)} r-${m.next}`;
+  }
+
+  // ---------- serialização ----------
+  serialize() {
+    return JSON.stringify({
+      v: VERSION,
+      profile: this.profile,
+      locale: this.locale,
+      stack: this.stack.toJSON(),
+      regs: this.regs.values(),
+      idx: this.idx,
+      fmt: this.fmt,
+      angle: this.angle,
+      user: this.user,
+      buf: this.buf,
+      error: this.error,
+      tape: this.tape,
+      tokens: this.tokens,
+      prog: this.prog,
+      pc: this.pc,
+      prgm: this.prgm,
+      ret: this.ret,
+      flags: this.flags,
+      seed: this.seed,
+    });
+  }
+
+  static restore(json) {
+    const o = JSON.parse(json);
+    if (!o || typeof o !== 'object' || o.v !== VERSION) throw bad();
+    if (typeof o.profile !== 'string' || !hasProfile(o.profile) || getProfile(o.profile).kind !== 'sci') throw bad();
+    if (o.locale !== 'br' && o.locale !== 'us') throw bad();
+    const p = getProfile(o.profile);
+    const e = new EngineSci({ profile: o.profile, locale: o.locale });
+    try {
+      e.stack = Stack.fromJSON(o.stack);
+    } catch {
+      throw bad();
+    }
+    if (!['x', 'y', 'z', 't', 'lastX'].every((k) => num(e.stack[k]))) throw bad();
+    if (!Array.isArray(o.regs) || o.regs.length !== p.regCount || !o.regs.every(num) || !num(o.idx)) throw bad();
+    if (!o.fmt || !['fix', 'sci', 'eng'].includes(o.fmt.mode) || !Number.isInteger(o.fmt.digits) || o.fmt.digits < 0 || o.fmt.digits > 9) throw bad();
+    if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean') throw bad();
+    const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
+    if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse(o.buf, p).state !== 'more')) throw bad();
+    if (!Array.isArray(o.tape) || !Array.isArray(o.tokens)) throw bad();
+    if (!Array.isArray(o.flags) || o.flags.length !== 2 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
+    if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
+    if (!Array.isArray(o.prog) || !validSize(o.prog.length, p) || !o.prog.every((l) => validLine(l, p))) throw bad();
+    const lineNo = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+    if (!lineNo(o.pc, o.prog.length)) throw bad();
+    if (!Array.isArray(o.ret) || o.ret.length > MAX_RETURNS || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();
+    o.regs.forEach((v, n) => e.regs.store(n, v));
+    Object.assign(e, {
+      idx: o.idx,
+      fmt: { mode: o.fmt.mode, digits: o.fmt.digits },
+      angle: o.angle,
+      user: o.user,
+      buf: [...o.buf],
+      error: o.error && Number.isInteger(o.error.code) ? { code: o.error.code, message: String(o.error.message) } : null,
+      tape: o.tape.filter((r) => r && typeof r.keys === 'string' && typeof r.text === 'string').map((r) => ({ keys: r.keys, label: String(r.label), value: String(r.value), text: r.text })),
+      tokens: o.tokens.map(String),
+      flags: [...o.flags],
+      seed: o.seed,
+      prog: o.prog.map((l) => [...l]),
+      pc: o.pc,
+      prgm: o.prgm,
+      ret: [...o.ret],
+    });
+    return e;
+  }
+}
+
+return { supportsOp, EngineSci };
+})();
+
 const __m_engines = (() => {
-// Escolhe o motor pelo tipo do perfil: decimal (HP 10C a 12C), inteiros de largura fixa (HP-16C) ou formulário (Black-Scholes).
+// Escolhe o motor pelo tipo do perfil: financeiro (12C), científico (HP 10C e 11C), inteiros de largura fixa (HP-16C)
+// ou formulário (Black-Scholes).
 const { Engine } = __m_engine;
 const { Engine16 } = __m_engine16;
 const { EngineBS } = __m_enginebs;
+const { EngineSci } = __m_enginesci;
 const { DEFAULT_PROFILE, getProfile, hasProfile } = __m_profiles;
 
-const BY_KIND = { dec: Engine, int: Engine16, form: EngineBS };
+const BY_KIND = { dec: Engine, sci: EngineSci, int: Engine16, form: EngineBS };
 
 function createEngine(opts = {}) {
   const profile = opts.profile ?? DEFAULT_PROFILE;
@@ -4647,6 +6117,7 @@ function renderDisplay(el, s) {
   const lit = {
     RPN: s.mode === 'rpn', ALG: s.mode === 'alg', '( )': s.parens > 0,
     f: s.shift === 'f', g: s.shift === 'g', BEGIN: s.begin, C: s.compound || s.carry === true, 'D.MY': s.dmy, PRGM: s.prgm, UNDO: s.undo === true, G: s.oor === true,
+    USER: s.user === true, RAD: s.angle === 'rad', GRAD: s.angle === 'grd',
   };
   for (const span of el.querySelectorAll('[data-ind]')) {
     span.classList.toggle('on', !!lit[span.dataset.ind]);
@@ -4759,6 +6230,7 @@ return { STORAGE_KEY, PROFILE_KEY, stateKey, saveState, loadActiveProfile, saveA
 const __m_tape = (() => {
 // Gaveta do visor: fita de cálculo e memória viva (n, i, PV, PMT, FV, R0–R9, pilha).
 const { formatNumber } = __m_number;
+const { getProfile } = __m_profiles;
 const { clearAll } = __m_storage;
 
 const FIN_CARDS = [['n', 'n'], ['i', 'i'], ['pv', 'PV'], ['pmt', 'PMT'], ['fv', 'FV']];
@@ -4816,12 +6288,15 @@ function mountDrawer(ctx) {
 
   ctx.listeners.push((_c, s) => {
     if (!s.stack) return; // perfil de formulário: sem fita nem memória
-    const int = !!s.texts; // 16C: os valores já vêm escritos na base atual e não há n, i, PV, PMT, FV
+    const profile = getProfile(s.profile);
+    const int = profile.kind === 'int'; // 16C: registradores com nome em hexadecimal
+    const texts = s.texts; // 16C e científicas já entregam os valores escritos no formato do visor
     const regName = (n) => (int ? (n >= 16 ? 'R.' + (n - 16).toString(16) : 'R' + n.toString(16)).toUpperCase() : n >= 10 ? 'R.' + (n - 10) : 'R' + n);
+    const index = profile.kind === 'sci' && profile.labels ? cell('reg', 'data-reg="I"', 'I', texts.idx) : ''; // registrador I da 11C
     mem.innerHTML =
-      '<div class="cards">' + (int ? '' : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
-      '<div class="regs">' + s.regs.map((v, n) => cell('reg', `data-reg="${n}"`, regName(n), int ? s.texts.regs[n] : fmt(v, s))).join('') + '</div>' +
-      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, int ? s.texts[id] : fmt(s.stack[id], s))).join('') + '</div>';
+      '<div class="cards">' + (!s.fin || int ? '' : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
+      '<div class="regs">' + index + s.regs.map((v, n) => cell('reg', `data-reg="${n}"`, regName(n), texts ? texts.regs[n] : fmt(v, s))).join('') + '</div>' +
+      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, texts ? texts[id] : fmt(s.stack[id], s))).join('') + '</div>';
     tapeEl.innerHTML = '';
     s.tape.forEach((line, i) => {
       const li = document.createElement('li');
@@ -5656,10 +7131,116 @@ function startReflex(layer) {
 return { startReflex };
 })();
 
+const __m_verso_sci = (() => {
+// Verso das científicas (10C e 11C): trigonometria e conversões, estatística e programação.
+// Cada exemplo acerta o formato (e o modo de ângulo) antes, para não depender do que estava na calculadora.
+// As teclas são ids de keymapsci.js; números entram dígito a dígito, com "." para a vírgula decimal.
+
+const SIGMA_SCI = [['n', 'R0'], ['Σx', 'R1'], ['Σx²', 'R2'], ['Σy', 'R3'], ['Σy²', 'R4'], ['Σxy', 'R5']];
+
+const HINT_SCI = 'Os exemplos usam a pilha RPN: digite o número, ENTER, e depois a função. Toque em Executar para ver as teclas sendo apertadas. Os exemplos mudam o formato, os registradores de estatística e a memória de programa.';
+
+const item = (id, title, text, variants, extra = {}) => ({ id, title, text, ready: true, variants, ...extra });
+const v = (label, keys, pre) => ({ label, keys, ...(pre ? { pre } : {}) });
+const lesson = (id, title, text, listing, record, runs) =>
+  item(id, title, text, [v('Gravar', record), ...runs.map(([label, keys]) => v(label, keys, 'Gravar'))], { listing });
+
+// m: as teclas que mudam de um modelo para o outro
+function groups(m) {
+  const fix = 'f 7 4';
+  const deg = `${m.deg} ${fix}`;
+  const pairs = `${m.clear} ${fix} 2 enter 1 sigma 4 enter 2 sigma 5 enter 3 sigma 4 enter 4 sigma 5 enter 5 sigma`;
+  return [
+    {
+      id: 'trig', tag: 'TRIG', title: 'Trigonometria e conversões', note: m.trigNote,
+      items: [
+        item('trig-seno', 'Cateto oposto', 'Com a hipotenusa 10 e o ângulo de 30°, o cateto oposto é 10 × seno de 30°.', [
+          v('30° e hipotenusa 10', `${deg} 30 sin 10 times`),
+        ]),
+        item('trig-rad', 'Graus e radianos', `${m.toRadKey} converte graus em radianos; ${m.toDegKey} faz o caminho de volta.`, [
+          v('Graus → radianos', `${fix} 40.5 ${m.toRad}`),
+          v('Ida e volta', `${fix} 40.5 ${m.toRad} ${m.toDeg}`),
+        ]),
+        item('trig-hms', 'Horas, minutos e segundos', '17,553 h são 17 h 33 min 10,8 s, escritas como 17,33108. O caminho inverso devolve horas decimais.', [
+          v('Decimal → H.MMSS', `${fix} 17.553 ${m.toHms}`),
+          v('H.MMSS → decimal', `${fix} 12.3045 ${m.fromHms}`),
+        ]),
+        item('trig-polar', 'Retangular → polar', 'Ponto x = 10, y = 5: digite y, ENTER, x e converta. X traz o raio; x≷y mostra o ângulo.', [
+          v('Raio r', `${deg} 5 enter 10 ${m.toPolar}`),
+          v('Ângulo θ', `${deg} 5 enter 10 ${m.toPolar} xy`),
+        ]),
+      ],
+    },
+    {
+      id: 'stat', tag: 'Σ+', title: 'Estatística', note: 'Pares (x, y): (1, 2), (2, 4), (3, 5), (4, 4), (5, 5). Digite y, ENTER, x e Σ+.',
+      items: [
+        item('stat-media', 'Média e desvio padrão', 'Depois de acumular, x̄ traz a média de x em X e a de y em Y; s faz o mesmo com o desvio padrão da amostra.', [
+          v('Acumular os pares', pairs),
+          v('Média de x', `${pairs} ${m.mean}`),
+          v('Média de y', `${pairs} ${m.mean} xy`),
+          v('Desvio padrão de x', `${pairs} ${m.sdev}`),
+        ]),
+        item('stat-reta', 'Reta de regressão', 'L.R. dá o intercepto em X e a inclinação em Y. ŷ,r estima y para um x e deixa a correlação r em Y.', [
+          v('Intercepto', `${pairs} ${m.linReg}`),
+          v('Inclinação', `${pairs} ${m.linReg} xy`),
+          v('y para x = 6', `${pairs} 6 ${m.estY}`),
+          v('Correlação r', `${pairs} 6 ${m.estY} xy`),
+          ...(m.estX ? [v('x para y = 5,8', `${pairs} 5.8 ${m.estX}`)] : []),
+        ]),
+      ],
+    },
+    { id: 'prog', tag: 'PRGM', title: 'Programação', note: m.progNote, items: m.lessons(fix) },
+  ];
+}
+
+const VERSO_11C = groups({
+  deg: 'g 7', clear: 'f gsb', toRad: 'f 3', toDeg: 'g 3', toRadKey: 'f →RAD', toDegKey: 'g →DEG', toHms: 'f 2', fromHms: 'g 2',
+  toPolar: 'g eex', mean: 'g 0', sdev: 'g dot', linReg: 'f sigma', estY: 'f dot', estX: null,
+  trigNote: 'Manual da HP-11C, p. 45 a 52.',
+  progNote: 'g P/R entra e sai do modo PRGM. f LBL marca o começo; f + letra executa. Manual, p. 84 a 134.',
+  lessons: (fix) => [
+    lesson('prog-area', 'Área do círculo', 'Programa A: eleva o raio ao quadrado e multiplica por π. Digite o raio e aperte f A.',
+      ['001- f LBL A', '002- g x²', '003- f π', '004- ×', '005- g RTN'],
+      `${fix} g rs f rdown f sst f sqrt g sqrt f chs times g gsb g rs`, [['Raio 7,5', '7.5 f sqrt']]),
+    lesson('prog-soma', 'Soma de 1 a n com DSE', 'Programa B: guarda n em I e soma enquanto DSE desconta 1; quando I chega a zero, pula o GTO e termina.',
+      ['001- f LBL B', '002- STO I', '003- 0', '004- f LBL 1', '005- RCL I', '006- +', '007- f DSE', '008- GTO 1', '009- g RTN'],
+      `${fix} g rs f rdown f sst f exp sto tan 0 f sst 1 rcl tan plus f 5 gto 1 g gsb g rs`,
+      [['Soma até 5', '5 f exp'], ['Soma até 100', '100 f exp']]),
+    lesson('prog-maior', 'Maior de dois números', 'Programa C: se x≤y for verdade, troca X com Y; assim o maior fica em X. Teste falso pula a linha seguinte.',
+      ['001- f LBL C', '002- f x≤y', '003- x≷y', '004- g RTN'],
+      `${fix} g rs f rdown f sst f pow10 f divide xy g gsb g rs`,
+      [['3 e 8', '3 enter 8 f pow10'], ['9 e 4', '9 enter 4 f pow10']]),
+  ],
+});
+
+const VERSO_10C = groups({
+  deg: 'f 4', clear: 'f xy', toRad: 'f minus', toDeg: 'f plus', toRadKey: 'f →RAD', toDegKey: 'f →DEG', toHms: 'f yx', fromHms: 'f recip',
+  toPolar: 'f gto', mean: 'f 0', sdev: 'f dot', linReg: 'f 3', estY: 'f 2', estX: 'f 1',
+  trigNote: 'Manual da HP-10C, p. 37 a 43.',
+  progNote: 'P/R entra e sai do modo PRGM; R/S executa. A 10C não tem rótulos: o desvio é pelo número da linha (GTO 03). Manual, p. 61 a 90.',
+  lessons: (fix) => [
+    lesson('prog-area', 'Área do círculo', 'Eleva o raio ao quadrado e multiplica por π. Digite o raio e aperte R/S.',
+      ['01- f x²', '02- f π', '03- ×'],
+      `${fix} pr f rdown f sqrt f chs times pr`, [['Raio 7,5', '7.5 rs']]),
+    lesson('prog-soma', 'Soma de 1 a n com laço', 'Guarda n em R0, soma e desconta 1; quando R0 chega a zero, x=0 desvia para a saída.',
+      ['01- STO 0', '02- 0', '03- RCL 0', '04- +', '05- 1', '06- STO − 0', '07- R↓', '08- RCL 0', '09- f x=0', '10- GTO 13', '11- R↓', '12- GTO 03', '13- R↓'],
+      `${fix} pr f rdown sto 0 0 rcl 0 plus 1 sto minus 0 rdown rcl 0 f times gto 13 rdown gto 03 rdown pr`,
+      [['Soma até 5', '5 rs'], ['Soma até 100', '100 rs']]),
+    lesson('prog-maior', 'Maior de dois números', 'Se x≤y for verdade, troca X com Y; assim o maior fica em X. Teste falso pula a linha seguinte.',
+      ['01- f x≤y', '02- x≷y'],
+      `${fix} pr f rdown f divide xy pr`,
+      [['3 e 8', '3 enter 8 rs'], ['9 e 4', '9 enter 4 rs']]),
+  ],
+});
+
+return { SIGMA_SCI, HINT_SCI, VERSO_11C, VERSO_10C };
+})();
+
 const __m_verso_data = (() => {
 // Guia do verso: exemplos de uso (sequências de teclas) escritos para este app, em português.
 // `keys` usa os ids do motor (ver keymap.js); números entram dígito a dígito, com "." para a vírgula decimal.
 // `ready:false` = exemplo ainda sem função correspondente (aparece como "em breve"); na V2 todos estão prontos.
+const { VERSO_10C, VERSO_11C, SIGMA_SCI, HINT_SCI } = __m_verso_sci;
 
 const SIGMA_MAP = [
   ['n', 'R1'], ['Σx', 'R2'], ['Σx²', 'R3'], ['Σy', 'R4'], ['Σy²', 'R5'], ['Σxy', 'R6'],
@@ -5946,6 +7527,8 @@ const VERSO_BY_PROFILE = {
   '12c': { sections: VERSO.filter((g) => g.id !== 'alg'), sigma: SIGMA_MAP },
   '12cp': { sections: forPlatinum(VERSO), sigma: SIGMA_MAP },
   '16c': { sections: VERSO_16C, sigma: [] },
+  '10c': { sections: VERSO_10C, sigma: SIGMA_SCI, hint: HINT_SCI },
+  '11c': { sections: VERSO_11C, sigma: SIGMA_SCI, hint: HINT_SCI },
   bs: { sections: VERSO_BS, sigma: [], hint: 'Conceitos para estudo. Os itens citados são dos programas detalhados da ANBIMA, versão 1.2 (2026).' },
 };
 
@@ -6059,10 +7642,10 @@ function mountVerso(ctx) {
     e.shift = null; // começa limpo: sem prefixo f/g pendente nem erro na tela
     e.pending = null;
     e.error = null;
-    if (e.prgm) { // os exemplos supõem o modo de execução
-      ctx.pressKey('f');
-      ctx.pressKey('rs');
-    }
+    if (e.buf) e.buf = []; // científicas: nenhuma instrução pela metade
+    const apertar = (keys) => keys.forEach((id) => ctx.pressKey(id));
+    if (e.prgm) apertar(ctx.profile.prgmKeys ?? ['f', 'rs']); // os exemplos supõem o modo de execução
+    if (e.user) apertar(['f', 'rcl']); // e as teclas de cima com a função impressa (modo USER da 11C)
     if (e.mode !== 'rpn') { // os exemplos supõem a pilha RPN
       ctx.pressKey('f');
       ctx.pressKey('chs');
@@ -6307,7 +7890,7 @@ function mountApp(root, engine = createEngine()) {
       else title.textContent = p.name;
     }
     brand.querySelector('.model').textContent = modeLabel;
-    const what = { int: 'de programador', form: 'de opções' }[p.kind] ?? 'financeira';
+    const what = { sci: 'científica', int: 'de programador', form: 'de opções' }[p.kind] ?? 'financeira';
     brand.setAttribute('aria-label', `${p.name}, calculadora ${what} ${modeLabel}`);
   };
   // perfil de formulário (Black-Scholes): a tela própria entra no lugar do visor e do teclado

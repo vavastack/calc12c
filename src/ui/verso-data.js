@@ -1,6 +1,7 @@
 // Guia do verso: exemplos de uso (sequências de teclas) escritos para este app, em português.
 // `keys` usa os ids do motor (ver keymap.js); números entram dígito a dígito, com "." para a vírgula decimal.
 // `ready:false` = exemplo ainda sem função correspondente (aparece como "em breve"); na V2 todos estão prontos.
+import { VERSO_10C, VERSO_11C, SIGMA_SCI, HINT_SCI } from './verso-sci.js';
 
 export const SIGMA_MAP = [
   ['n', 'R1'], ['Σx', 'R2'], ['Σx²', 'R3'], ['Σy', 'R4'], ['Σy²', 'R5'], ['Σxy', 'R6'],
@@ -287,6 +288,8 @@ export const VERSO_BY_PROFILE = {
   '12c': { sections: VERSO.filter((g) => g.id !== 'alg'), sigma: SIGMA_MAP },
   '12cp': { sections: forPlatinum(VERSO), sigma: SIGMA_MAP },
   '16c': { sections: VERSO_16C, sigma: [] },
+  '10c': { sections: VERSO_10C, sigma: SIGMA_SCI, hint: HINT_SCI },
+  '11c': { sections: VERSO_11C, sigma: SIGMA_SCI, hint: HINT_SCI },
   bs: { sections: VERSO_BS, sigma: [], hint: 'Conceitos para estudo. Os itens citados são dos programas detalhados da ANBIMA, versão 1.2 (2026).' },
 };
 

@@ -67,7 +67,7 @@ test('build: gera dist/calc12c-v0.1.0.html único, sem módulos externos nem red
   assert.match(html, /viewport-fit=cover/);
   assert.match(html, /name="theme-color"/);
   assert.match(html, /rel="manifest"/);
-  assert.ok(statSync(DIST).size < 600_000, 'arquivo grande demais');
+  assert.ok(statSync(DIST).size < 700_000, 'arquivo grande demais');
 });
 
 test('build: o Chromium lê o manifest embutido sem erros, com os ícones de 192 e 512', async () => {

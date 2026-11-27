@@ -161,3 +161,85 @@ test('verso da 16C: letras A-F viram teclas e chips de número', () => {
   assert.deepEqual(expandKeys('hex F0F enter'), ['hex', 'df', '0', 'df', 'enter']);
   assert.deepEqual(chipsOf('hex F0F enter', createEngine({ profile: '16c' }).keyById).map((c) => c.text), ['HEX', 'F0F', 'ENTER']);
 });
+
+// Científicas: resultados calculados à mão ou tirados dos manuais (não copiados do app).
+// Estatística: pares (x, y) = (1,2) (2,4) (3,5) (4,4) (5,5) → x̄ 3, ȳ 4, s_x √2,5, intercepto 2,2, inclinação 0,6,
+// r = 30/√1500, ŷ(6) = 5,8. Trigonometria e conversões: 10C p.39-43 e 11C p.46-52.
+const COMUM = {
+  'trig-seno|30° e hipotenusa 10': '5,0000',
+  'trig-rad|Graus → radianos': '0,7069',
+  'trig-rad|Ida e volta': '40,5000',
+  'trig-hms|Decimal → H.MMSS': '17,3311',
+  'trig-hms|H.MMSS → decimal': '12,5125',
+  'trig-polar|Raio r': '11,1803',
+  'trig-polar|Ângulo θ': '26,5651',
+  'stat-media|Acumular os pares': '5,0000',
+  'stat-media|Média de x': '3,0000',
+  'stat-media|Média de y': '4,0000',
+  'stat-media|Desvio padrão de x': '1,5811',
+  'stat-reta|Intercepto': '2,2000',
+  'stat-reta|Inclinação': '0,6000',
+  'stat-reta|y para x = 6': '5,8000',
+  'stat-reta|Correlação r': '0,7746',
+  'prog-area|Gravar': '0,0000',
+  'prog-area|Raio 7,5': '176,7146',
+  'prog-soma|Gravar': '0,0000',
+  'prog-soma|Soma até 5': '15,0000',
+  'prog-soma|Soma até 100': '5.050,0000',
+  'prog-maior|Gravar': '0,0000',
+  'prog-maior|3 e 8': '8,0000',
+  'prog-maior|9 e 4': '9,0000',
+};
+const ESPERADO_11C = { ...COMUM };
+const ESPERADO_10C = { ...COMUM, 'stat-reta|x para y = 5,8': '6,0000' };
+
+for (const [profile, esperado] of [['11c', ESPERADO_11C], ['10c', ESPERADO_10C]]) {
+  const sections = () => VERSO_BY_PROFILE[profile].sections;
+
+  test(`verso da ${profile.toUpperCase()}: três grupos e todo exemplo dá o resultado esperado`, () => {
+    assert.deepEqual(sections().map((g) => g.id), ['trig', 'stat', 'prog']);
+    const keyById = createEngine({ profile }).keyById;
+    const vistos = [];
+    for (const g of sections()) {
+      assert.ok(g.items.length >= 2 && g.items.length <= 4, g.id);
+      for (const it of g.items) {
+        for (const v of it.variants) {
+          const chave = `${it.id}|${v.label}`;
+          for (const id of expandKeys(fullKeys(it, v))) assert.ok(keyById.has(id), `${chave}: tecla desconhecida "${id}"`);
+          assert.equal(run(fullKeys(it, v), profile), esperado[chave], chave);
+          vistos.push(chave);
+        }
+      }
+    }
+    assert.deepEqual(vistos.sort(), Object.keys(esperado).sort());
+  });
+
+  test(`verso da ${profile.toUpperCase()}: os exemplos não dependem do que estava na calculadora`, () => {
+    const e = createEngine({ profile });
+    const sujar = profile === '11c' ? 'f 8 2 g 8 7 sto 1 8 enter 3 sigma' : 'f 8 2 f 5 7 sto 1 8 enter 3 sigma';
+    for (const g of sections()) {
+      for (const it of g.items) {
+        for (const v of it.variants) {
+          for (const id of expandKeys(`${sujar} ${fullKeys(it, v)}`)) e.press(id);
+          if (!v.label.startsWith('Gravar')) assert.equal(e.state.display, esperado[`${it.id}|${v.label}`], `${it.id}|${v.label}`);
+        }
+      }
+    }
+  });
+
+  test(`verso da ${profile.toUpperCase()}: a listagem tem uma linha por linha gravada`, () => {
+    for (const it of sections().find((g) => g.id === 'prog').items) {
+      const e = createEngine({ profile });
+      for (const id of expandKeys(it.variants[0].keys)) e.press(id);
+      const gravadas = profile === '11c' ? e.prog.length : e.prog.map((l) => l.join(' ')).findLastIndex((l) => l !== 'gto 0 0') + 1;
+      assert.equal(gravadas, it.listing.length, it.id);
+    }
+  });
+}
+
+test('verso das científicas: o mapa da estatística aponta R0 a R5 e o texto não fala em ALG', () => {
+  for (const profile of ['10c', '11c']) {
+    assert.deepEqual(VERSO_BY_PROFILE[profile].sigma.map(([, r]) => r), ['R0', 'R1', 'R2', 'R3', 'R4', 'R5']);
+    assert.doesNotMatch(VERSO_BY_PROFILE[profile].hint, /ALG/);
+  }
+});

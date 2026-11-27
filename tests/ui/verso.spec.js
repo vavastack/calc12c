@@ -215,3 +215,19 @@ test('verso: lição de programação grava o programa e roda; sair do modo PRGM
   assert.ok((await p.locator('.verso .listing').count()) >= 5);
   await close();
 });
+
+test('verso das científicas: exemplo de programa grava e roda, mesmo saindo do PRGM e do USER', async () => {
+  for (const [model, entrar] of [['11c', ['f', 'rcl', 'g', 'rs']], ['10c', ['pr']]]) {
+    const { page: p, errors, close } = await openApp(browser, server.url);
+    await p.evaluate((m) => { window.calc12c.fast = true; window.calc12c.setProfile(m); }, model);
+    for (const id of entrar) await p.locator(`button.key[data-id="${id}"]`).click(); // USER (11C) e PRGM ligados
+    await p.evaluate(() => window.calc12c.verso.open());
+    const soma = p.locator('[data-sec="prog"] .v-item').nth(1);
+    await soma.locator('[data-run]').nth(2).click(); // grava (rápido) e soma até 100
+    await p.waitForFunction(() => window.calc12c.engine.state.display === '5.050,0000');
+    const s = await p.evaluate(() => ({ prgm: window.calc12c.engine.prgm, user: window.calc12c.engine.user }));
+    assert.deepEqual(s, { prgm: false, user: false });
+    assert.deepEqual(errors, []);
+    await close();
+  }
+});

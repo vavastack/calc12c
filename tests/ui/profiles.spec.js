@@ -673,3 +673,41 @@ test('10C pela tela: sem tecla g, 39 teclas, ponto ao digitar, 10 registradores 
   assert.deepEqual(app.errors, []);
   await app.close();
 });
+
+test('12c → 11c → 10c → 12c: cada modelo guarda a sua memória', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  await tap(p, '4 2 enter');
+  await cientifica(p, '11c');
+  await tap(p, '1 1 enter');
+  await cientifica(p, '10c');
+  await tap(p, '1 0 enter');
+  await cientifica(p, '12c');
+  assert.equal(await digits(p), '42,00');
+  await cientifica(p, '11c');
+  assert.equal(await digits(p), '11,0000');
+  await cientifica(p, '10c');
+  assert.equal(await digits(p), '10,0000');
+  assert.equal(await p.locator('button.key').count(), 39);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('arquivo de memórias da 11C aberto na 12C troca para a 11C', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  const texto = await p.evaluate(async () => {
+    const { createEngine } = await import('/src/engine/engines.js');
+    const { buildMemoryFile } = await import('/src/ui/memories.js');
+    const e = createEngine({ profile: '11c' });
+    for (const id of ['9', 'enter']) e.press(id);
+    return buildMemoryFile(e).text;
+  });
+  await p.evaluate(() => window.calc12c.settings.open());
+  await p.locator('.settings input.mem-file').setInputFiles({ name: 'm.json', mimeType: 'application/json', buffer: Buffer.from(texto) });
+  await p.waitForFunction(() => window.calc12c.engine.profile === '11c');
+  assert.equal(await p.locator('.brand .title .l1').innerText(), '11C');
+  assert.equal(await digits(p), '9,0000');
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
