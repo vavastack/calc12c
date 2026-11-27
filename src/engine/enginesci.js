@@ -8,11 +8,15 @@ import { getProfile, hasProfile } from './profiles.js';
 import { accumulate, means, deviations, regression } from './stats.js';
 import { OVERFLOW, clampResult, trig, hyper, toPolar, toRect, toHms, fromHms, toRad, toDeg, factorial, combinations, permutations, log10, pow10 } from './scimath.js';
 import { formatDisplay, formatEntry, roundToDisplay } from './sciformat.js';
-import { parse, memInfo, isPrefix } from './programsci.js';
+import { parse, memInfo, isPrefix, programmable, validLine, lineText, isgStep, dseStep } from './programsci.js';
 
 const VERSION = 1;
 const MAX_TAPE = 200;
 const MAX_BUF = 8;
+const MAX_RETURNS = 4; // sub-rotinas aninhadas (a 5ª dá Error 5)
+const MAX_RUN = 100000; // passos por execução: evita travar a tela num laço sem fim
+const MAX_PAUSES = 100; // idem para um laço que só pausa
+const LABELS = ['A', 'B', 'C', 'D', 'E']; // nas teclas de LABEL_ROW
 const LABEL_ROW = ['sqrt', 'exp', 'pow10', 'yx', 'recip']; // as teclas que viram A-E no modo USER
 const ENTRY_OPS = /^(d[0-9]|dot|eex|chs|bsp)$/; // não encerram a digitação por si
 const bad = () => new Error('estado salvo inválido');
@@ -101,7 +105,35 @@ const OPS = {
   grd: (e) => { e.angle = 'grd'; },
   user: (e) => { e.user = !e.user; },
   mem: (e) => { e.temp = e._memText(); },
+  // ---------- programação ----------
+  lbl: () => {},
+  gsb: (e, a) => e._gsb(a),
+  gto: (e, a) => e._gto(a),
+  rtn: (e) => e._rtn(),
+  rs: (e) => { if (e.running) e.halt = true; else e._run(); },
+  sst: (e) => e._step(),
+  bst: (e) => { e.pc = e.pc > 0 ? e.pc - 1 : e.prog.length; },
+  pse: (e) => { if (e.running) e._pause(formatDisplay(e.stack.x, e.fmt, e.locale)); },
+  pr: (e) => { e.prgm = true; },
+  clearPrgm: (e) => { e.pc = 0; e.ret = []; }, // em RUN só volta à linha 000
+  testLe: (e) => e._test(e.stack.x <= e.stack.y),
+  testGt: (e) => e._test(e.stack.x > e.stack.y),
+  testNe: (e) => e._test(e.stack.x !== e.stack.y),
+  testEq: (e) => e._test(e.stack.x === e.stack.y),
+  testLt0: (e) => e._test(e.stack.x < 0),
+  testGt0: (e) => e._test(e.stack.x > 0),
+  testNe0: (e) => e._test(e.stack.x !== 0),
+  testEq0: (e) => e._test(e.stack.x === 0),
+  sf: (e, { n }) => { e._flag(n); e.flags[n] = true; },
+  cf: (e, { n }) => { e._flag(n); e.flags[n] = false; },
+  ftest: (e, { n }) => { e._flag(n); e._test(e.flags[n]); },
+  isg: (e) => e._loop(isgStep),
+  dse: (e) => e._loop(dseStep),
 };
+
+// Operações resolvidas na montagem da instrução (programsci.parse).
+const PARSED = new Set(['labelA', 'labelB', 'labelC', 'labelD', 'labelE', 'idx', 'ind']);
+export const supportsOp = (op) => op in OPS || PARSED.has(op);
 
 // Rótulo da fita (o nome impresso na tecla) para as operações que calculam.
 const TAPE = new Set([...Object.keys(MATH), 'pi', 'ran', 'lstx', 'sto', 'rcl', 'swapIdx', 'swapInd']);
@@ -132,6 +164,7 @@ export class EngineSci {
     this.pauses = [];
     this.running = false;
     this.halt = false;
+    this.overflowed = false;
   }
 
   get keyById() {
@@ -178,6 +211,7 @@ export class EngineSci {
   _display() {
     if (this.error) return 'Error ' + this.error.code;
     if (this.temp !== null) return this.temp;
+    if (this.prgm) return lineText(this.pc, this.prog[this.pc - 1], getProfile(this.profile));
     if (this.stack.entering) return formatEntry(this.stack.entryText(), this.locale, getProfile(this.profile).entryDot);
     return formatDisplay(this.stack.x, this.fmt, this.locale);
   }
@@ -206,7 +240,9 @@ export class EngineSci {
       this.error = null;
       return;
     }
-    this._guard(() => this._execute({ op: 'bsp', arg: null, line: ['bsp'] }));
+    const ins = { op: 'bsp', arg: null, line: ['bsp'] };
+    if (!this.prgm) this._guard(() => this._execute(ins));
+    else if (getProfile(this.profile).editMode === 'insert') this._guard(() => this._program(ins));
   }
 
   takePauses() {
@@ -254,29 +290,229 @@ export class EngineSci {
       return;
     }
     this.buf = [];
-    if (r.state === 'done') this._execute(r);
+    if (r.state !== 'done') return;
+    if (this.prgm) this._program(r);
+    else this._execute(r);
   }
 
   _execute(ins) {
     const run = OPS[ins.op];
     if (!run) return;
     if (!ENTRY_OPS.test(ins.op)) this._commit();
+    const fromKeyboard = !this.running;
     run(this, ins.arg);
-    if (TAPE.has(ins.op) && !this.running) this._record(ins);
+    if (fromKeyboard && (TAPE.has(ins.op) || ins.op === 'rs' || ins.op === 'gsb')) this._record(ins);
+  }
+
+  // ---------- programação ----------
+  // Modo PRGM: as funções não programáveis agem; o resto vira linha.
+  _program(ins) {
+    if (programmable(ins)) {
+      this._write(ins.line);
+      return;
+    }
+    switch (ins.op) {
+      case 'pr':
+        this.prgm = false;
+        this.stack.liftEnabled = true;
+        break;
+      case 'sst':
+        this.pc = this.pc < this.prog.length ? this.pc + 1 : 0;
+        break;
+      case 'bst':
+        this.pc = this.pc > 0 ? this.pc - 1 : this.prog.length;
+        break;
+      case 'bsp':
+        if (this.pc > 0) {
+          this.prog.splice(--this.pc, 1);
+          this._shrink();
+        }
+        break;
+      case 'clearPrgm':
+        this.prog = [];
+        this.pc = 0;
+        this.ret = [];
+        break;
+      case 'gto':
+        this._goLine(ins.arg.goto);
+        break;
+      case 'mem':
+        this.temp = this._memText();
+        break;
+      case 'user':
+        this.user = !this.user;
+        break;
+      default: // CLEAR PREFIX: nada a fazer
+    }
+  }
+
+  // Insere a instrução depois da linha atual.
+  _write(line) {
+    const p = getProfile(this.profile);
+    if (this.prog.length >= p.maxLines) throw new CalcError(4);
+    const stored = [...line];
+    // SCI 8 e 9 e ENG 8 e 9 são guardados como 7 (11C p.68)
+    const op = stored[0] === 'f' ? p.keyById.get(stored[1]).ops.f : null;
+    if ((op === 'sci' || op === 'eng') && Number(stored[2]) > 7) stored[2] = '7';
+    this.prog.splice(this.pc++, 0, stored);
+    this._shrink();
+  }
+
+  // Registradores convertidos em linhas perdem o valor.
+  _shrink() {
+    const p = getProfile(this.profile);
+    for (let n = memInfo(this.prog.length, p).regs; n < p.regCount; n++) this.regs.store(n, 0);
+  }
+
+  _goLine(n) {
+    if (n > this.prog.length) throw new CalcError(4);
+    this.pc = n;
+  }
+
+  // Linha do rótulo, procurando para baixo a partir da posição atual e voltando ao topo.
+  _findLabel(label) {
+    const at = LABELS.indexOf(label);
+    const wanted = `f sst ${at < 0 ? label : LABEL_ROW[at]}`;
+    const len = this.prog.length;
+    const from = Math.max(this.pc, 1) - 1;
+    for (let i = 0; i < len; i++) {
+      const n = (from + i) % len;
+      if (this.prog[n].join(' ') === wanted) return n + 1;
+    }
+    throw new CalcError(4);
+  }
+
+  // Destino de GTO e GSB: rótulo, linha (10C) ou RI (positivo = rótulo, negativo = linha).
+  _target(a) {
+    const line = a.line ?? a.goto;
+    if (line !== undefined) {
+      if (line > this.prog.length) throw new CalcError(4);
+      return line;
+    }
+    if (!a.indirect) return this._findLabel(a.label);
+    const n = Math.trunc(Math.abs(this.idx));
+    if (this.idx < 0) return this._target({ line: n });
+    if (n > 14) throw new CalcError(4);
+    return this._findLabel(n < 10 ? String(n) : LABELS[n - 10]);
+  }
+
+  _gto(a) {
+    this.pc = this._target(a);
+    if (this.running && this.pc === 0) this.halt = true; // a linha 00 manda parar
+  }
+
+  _gsb(a) {
+    if (this.running) {
+      const to = this._target(a);
+      if (this.ret.length >= MAX_RETURNS) throw new CalcError(5);
+      this.ret.push(this.pc);
+      this.pc = to;
+      return;
+    }
+    this.pc = this._target(a);
+    this.ret = []; // iniciar pelo teclado limpa retornos antigos
+    this._run();
+  }
+
+  _rtn() {
+    if (this.running && this.ret.length) this.pc = this.ret.pop();
+    else {
+      this.pc = 0;
+      this.ret = [];
+      if (this.running) this.halt = true;
+    }
+  }
+
+  // Executa a linha `n`; a próxima passa a ser n + 1 (a instrução pode mudar isso).
+  // Erro ou estouro deixam a calculadora na linha n.
+  _line(n) {
+    this.pc = n + 1;
+    this.overflowed = false;
+    try {
+      this._execute(parse(this.prog[n - 1], getProfile(this.profile)));
+    } catch (e) {
+      this.pc = n;
+      throw e;
+    }
+    if (this.overflowed) {
+      this.pc = n;
+      this.halt = true;
+    }
+  }
+
+  // R/S: roda a partir da linha atual (000 começa na 001). Fim da memória vale como RTN.
+  _run() {
+    if (!this.prog.length) return;
+    this.running = true;
+    this.halt = false;
+    this.pc = Math.max(this.pc, 1);
+    try {
+      for (let steps = 0; !this.halt && steps < MAX_RUN; steps++) {
+        if (this.pc > this.prog.length) this._rtn();
+        else this._line(this.pc);
+      }
+      if (this.pc > this.prog.length) this.pc = 0;
+    } finally {
+      this.running = false;
+    }
+  }
+
+  // SST em RUN: mostra a linha e executa só ela.
+  _step() {
+    if (this.running || !this.prog.length) return;
+    const n = Math.max(this.pc, 1);
+    if (n > this.prog.length) {
+      this.pc = 0;
+      return;
+    }
+    this._pause(lineText(n, this.prog[n - 1], getProfile(this.profile)));
+    this.running = true;
+    this.halt = false;
+    try {
+      this._line(n);
+      if (this.pc > this.prog.length) this.pc = 0;
+    } finally {
+      this.running = false;
+    }
+  }
+
+  _pause(text) {
+    this.pauses.push(text);
+    if (this.pauses.length >= MAX_PAUSES) this.halt = true;
+  }
+
+  // Teste falso pula a linha seguinte (só dentro de um programa).
+  _test(ok) {
+    if (this.running && !ok) this.pc++;
+  }
+
+  _flag(n) {
+    if (n > 1) throw new CalcError(6);
+  }
+
+  _loop(step) {
+    const r = step(this.idx);
+    this.idx = this._fin(r.value);
+    this._test(!r.skip);
   }
 
   _commit() {
     if (!this.stack.entering) return;
-    this.tokens.push(formatEntry(this.stack.entryText(), this.locale));
+    if (!this.running) this.tokens.push(formatEntry(this.stack.entryText(), this.locale));
     this.stack.commit();
   }
 
   _record(ins) {
+    if (ins.op === 'gsb' && ins.arg.label) return this._push(`GSB ${ins.arg.label}`);
     const key = this.keyById.get(ins.line.find((k) => !isPrefix(k) || ins.line.length === 1));
     const pre = isPrefix(ins.line[0]) ? ins.line[0] : null;
     let label = (pre ? key[pre] : key.label) ?? key.label;
     const args = ins.line.slice(pre ? 2 : 1).map((k) => this.keyById.get(k).label);
     if (args.length) label += ' ' + args.join(' ');
+    return this._push(label);
+  }
+
+  _push(label) {
     this.tokens.push(label);
     this.tape.push({ keys: this.tokens.join(' '), label, value: String(this.stack.x), text: formatDisplay(this.stack.x, this.fmt, this.locale) });
     if (this.tape.length > MAX_TAPE) this.tape.shift();
@@ -308,7 +544,7 @@ export class EngineSci {
   // ---------- resultados ----------
   _fin(v) {
     const r = clampResult(v);
-    if (r.over) this.halt = true; // estouro para o programa em execução
+    if (r.over) this.overflowed = true; // estouro para o programa em execução
     return r.value;
   }
 
@@ -490,6 +726,10 @@ export class EngineSci {
     if (!Array.isArray(o.tape) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 2 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
+    if (!Array.isArray(o.prog) || o.prog.length > p.maxLines || !o.prog.every((l) => validLine(l, p))) throw bad();
+    const lineNo = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+    if (!lineNo(o.pc, o.prog.length)) throw bad();
+    if (!Array.isArray(o.ret) || o.ret.length > MAX_RETURNS || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();
     o.regs.forEach((v, n) => e.regs.store(n, v));
     Object.assign(e, {
       idx: o.idx,
@@ -502,6 +742,10 @@ export class EngineSci {
       tokens: o.tokens.map(String),
       flags: [...o.flags],
       seed: o.seed,
+      prog: o.prog.map((l) => [...l]),
+      pc: o.pc,
+      prgm: o.prgm,
+      ret: [...o.ret],
     });
     return e;
   }

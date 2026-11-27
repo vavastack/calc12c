@@ -1,6 +1,9 @@
-// Instruções das HP-10C e 11C: montagem das teclas (teclado e programa usam o mesmo caminho) e memória.
+// Instruções das HP-10C e 11C: montagem das teclas (teclado e programa usam o mesmo caminho), linhas de programa,
+// ISG/DSE e memória.
 // Uma instrução é a lista de teclas que a formam, sem os prefixos desnecessários (ex.: ['gsb','sqrt'] = GSB A).
 // Ficha: docs/referencia/hp10c-11c.md, §10 e §11.
+
+import { round10 } from './number.js';
 
 const LABEL_KEYS = { sqrt: 'A', exp: 'B', pow10: 'C', yx: 'D', recip: 'E' };
 const REG_FN = { plus: 'add', minus: 'sub', times: 'mul', divide: 'div' };
@@ -101,9 +104,69 @@ export function parse(keys, p) {
   return { state: 'more', shift: isPrefix(keys[n - 1]) ? keys[n - 1] : null };
 }
 
-// A linha está completa e escrita do jeito certo para o modelo?
+// A linha está completa?
 export function lineDone(rec, p) {
   return parse(rec, p).state === 'done';
+}
+
+// Funções que nunca viram linha de programa (11C p.88; 10C p.76).
+const NOT_PROGRAMMABLE = new Set(['pr', 'sst', 'bst', 'bsp', 'clearPrgm', 'clearPrefix', 'mem', 'user']);
+export const programmable = (ins) => !NOT_PROGRAMMABLE.has(ins.op) && ins.arg?.goto === undefined;
+
+// Linha válida em um estado salvo: teclas do modelo, instrução completa, programável e escrita sem prefixo sobrando.
+export function validLine(line, p) {
+  if (!Array.isArray(line) || line.length === 0 || !line.every((k) => typeof k === 'string' && p.keyById.has(k))) return false;
+  const r = parse(line, p);
+  return r.state === 'done' && programmable(r) && r.line.join(' ') === line.join(' ');
+}
+
+// Código de uma tecla: linha 1-4 e coluna 1-9 e 0 do teclado original; os dígitos valem o próprio dígito.
+export function keyCode(id, p) {
+  if (isDigit(id)) return Number(id);
+  const k = p.keyById.get(id);
+  const row = k.row < 4 ? k.row + 1 : k.row - 3;
+  const col = k.row < 4 ? k.col + 1 : k.col + 6;
+  return row * 10 + (col % 10);
+}
+
+// Texto do visor para a linha n: "001-42,21,11", "002- 43 11", "004-  20" (10C: 2 dígitos e sem vírgulas).
+export function lineText(n, line, p) {
+  const tag = String(n).padStart(p.lineDigits, '0') + '-';
+  if (!line) return tag;
+  const codes = line.map((id) => keyCode(id, p));
+  // 10C: o número da linha do GTO é um só elemento ("22 07")
+  if (!p.labels && line[0] === 'gto') codes.splice(1, codes.length - 1, line.slice(1).join(''));
+  const two = (c) => String(c).padStart(2, ' ');
+  if (codes.length === 1) return `${tag}  ${codes[0]}`;
+  if (codes.length === 2) return `${tag} ${two(codes[0])} ${two(codes[1])}`;
+  return tag + codes.map(two).join(p.labels ? ',' : ' ');
+}
+
+// Número de controle nnnnn.xxxyy: contador, alvo (3 casas) e passo (2 casas; ausente = 1). Ficha §11.2.
+function loopStep(v, sign) {
+  const abs = Math.abs(v);
+  const n = Math.trunc(abs);
+  const text = abs.toPrecision(10);
+  const frac = text.includes('e') ? '' : text.split('.')[1] ?? ''; // casas decimais como a máquina as guarda
+  const five = Number((frac + '00000').slice(0, 5));
+  const target = Math.floor(five / 100);
+  const step = five % 100 || 1;
+  const next = (v < 0 ? -n : n) + sign * step;
+  // junta o novo contador às mesmas casas, arredondando no 10º dígito (meio para cima)
+  const places = Math.max(0, 10 - String(Math.abs(next)).length);
+  const kept = Math.round(Number('0.' + (frac || '0')) * 10 ** places + 1e-6) / 10 ** places;
+  const value = (next < 0 ? -1 : 1) * round10(Math.abs(next) + kept);
+  return { value, next, target };
+}
+
+export function isgStep(v) {
+  const r = loopStep(v, 1);
+  return { value: r.value, skip: r.next > r.target };
+}
+
+export function dseStep(v) {
+  const r = loopStep(v, -1);
+  return { value: r.value, skip: r.next <= r.target };
 }
 
 // Memória compartilhada: `lines` linhas (ocupadas na 11C, alocadas na 10C) → linhas livres antes da próxima conversão,
