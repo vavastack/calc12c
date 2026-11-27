@@ -51,6 +51,7 @@ test('funções de um número (11C p.21, p.44)', () => {
 });
 
 test('trigonometria, horas, ângulos e modos (11C p.45-47)', () => {
+  on([['0.5 acos', '60.0000'], ['1 atan', '45.0000']]);
   const e = on([['33.5 sin', '0.5519'], ['.7982 asin', '52.9586']]);
   on([['17.553 toHms', '17.3311'], ['fix 6', '17.331080']], e);
   on([['fix 4 12.3045 fromHms', '12.5125'], ['40.5 toRad', '0.7069'], ['1.1746 toDeg', '67.2996']], e);

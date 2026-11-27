@@ -71,6 +71,8 @@ test('funções (10C p.37-43)', () => {
   on([['30 enter 12 toRect', '10.3923'], ['swap', '6.0000']]);
   on([['123.4567 int', '123.0000'], ['lstx frac', '0.4567'], ['17.553 toHms', '17.3311'], ['fromHms', '17.5530']]);
   on([['rad pi cos', '-1.0000'], ['grd 100 sin', '1.0000'], ['deg 30 sin', '0.5000'], ['asin', '30.0000']]);
+  on([['0.5 acos', '60.0000'], ['1 atan', '45.0000'], ['45 tan', '1.0000']]);
+  on([['5 enter 7 clx', '0.0000'], ['3 add', '8.0000']]); // CLx não deixa a pilha subir (p.99)
   for (const seq of ['3 chs nfact', '2.5 nfact', '0 recip', '2 asin', '0 ln']) on([[seq, 'Error 0']]);
   on([['70 nfact', '9.999999 99']]);
 });
