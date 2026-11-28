@@ -1,4 +1,4 @@
-# Calc RPN (Calc 12c) — estado do projeto (atualizado em 28/11/2026) — V3.0 publicada; V3.1 (HP-16C) etapa 4 feita em 26/11; V3.2 (Black-Scholes) feita em 26/11; V3.3 (HP-10C e 11C) publicada em 28/11; V3.4 (HP-15C) publicada em 28/11
+# Calc RPN (Calc 12c) — estado do projeto (atualizado em 28/11/2026) — V3.0 publicada; V3.1 (HP-16C) etapa 4 feita em 26/11; V3.2 (Black-Scholes) feita em 26/11; V3.3 (HP-10C e 11C) publicada em 28/11; V3.4 (HP-15C) publicada em 28/11; V3.5 (manuais) e encerramento publicados em 28/11. PROJETO FECHADO
 
 ## O que é
 Calculadora financeira RPN inspirada na HP 12C, em HTML único, offline, instalável (PWA).
@@ -31,7 +31,7 @@ Arquivos: `engine.js` (despacho, F_OPS/G_OPS), `keymap.js` (teclas do perfil 12C
 Build: `node scripts/build.js` junta tudo em um HTML (o empacotador só aceita `import {…} from '…';` em uma linha e `export function/const/class/let`).
 
 ## Testes
-- `npm test` → motor (627 testes). `node --test tests/ui/*.spec.js` → interface com Playwright (152). `npm run test:all` roda os dois (cerca de 1 min 30). Num PC novo: `npm install` e `npx playwright install chromium`.
+- `npm test` → motor (637 testes). `node --test tests/ui/*.spec.js` → interface com Playwright (152). `npm run test:all` roda os dois (cerca de 1 min 30). Num PC novo: `npm install` e `npx playwright install chromium`.
 - Tudo passa na versão atual. `tests/engine/verso.test.js` tem a tabela ESPERADO dos exemplos do verso.
 
 ## Plano da V2 — "12C completa"
@@ -55,16 +55,11 @@ Critério de pronto: testes verdes e resultados idênticos aos da HP 12C real qu
   - ✅ V3.4 HP-15C: base, complexos, matrizes, SOLVE e integração (feita em 28/11/2026). Ver "V3.4 — HP-15C" abaixo.
   - Gargalo: só há HP 12C real para conferir; nos demais perfis o critério de pronto são os exemplos dos manuais oficiais (https://literature.hpcalc.org/).
   - **Diferenciação entre modelos (decidido):** cada perfil tem seu mapa de teclas, com legendas próprias das teclas e das funções f/g (o formato físico da série é parecido). O nome do modelo aparece no topo da calculadora, trocando conforme o perfil (12C, 10C, 11C, 15C, 16C). O indicador RPN/ALG só existe no perfil 12C, pois a Platinum é a única da família com os dois modos; as demais são só RPN e não mostram indicador. Cada perfil deve seguir o manual oficial do modelo com fidelidade (inclusive o ALG da Platinum). Cores de teclas continuam globais (editor de cores). Usar sempre "inspirada", sem logotipos nem marcas da HP.
-- **V3.5 — Manual próprio da Calc 12c (pedido do Wanderson):** ao final da V3 e antes da integração. Conteúdo: manual de uso com referência às versões (V1, V1.1, V1.1.1, V2, V2.1, V1.2, V3.x), guia de programação da calculadora (PRGM) e guia do código (arquitetura, como o motor funciona, como acrescentar uma função, testes). Formato a definir (doc editável + PDF). Depois dele, uma conversa de estudos para o Wanderson aprofundar no projeto e em projetos futuros.
+- ✅ **V3.5 — Manual próprio** (28/11/2026): `docs/MANUAL-CURTO.md` e `docs/MANUAL.md` (uso, programação e guia do código), em Markdown. Versão em PDF e a conversa de estudos ficam à disposição dele.
 - **Integração com o Pista Financeira: FORA DO ESCOPO (decisão do Wanderson em 22/11/2026).** Não planejar, não propor e não implementar. O PWA continua separado.
 
-## Escopo e calendário (atualizado em 26/11/2026: 4 sessões até 11/12)
-V3.3 pronta em 28/11 (a sessão de 27/11 parou no limite mensal de gastos e o fechamento foi retomado em 28/11). A parte 1 da HP-15C foi feita em 28/11; a parte 2 também foi feita em 28/11; faltam 2 sessões agendadas neste PC, às 10h. Tabela com pesos e regras em `docs/RODADAS-FINAIS.md`.
-- ✅ **28/11:** V3.4 HP-15C, parte 1 (base, complexos e matrizes); antecipada.
-- ✅ **28/11 (antecipada de 03/12):** V3.4 HP-15C, parte 2 (SOLVE, integração) e revisão.
-- **07/12:** os dois manuais.
-- **10/12:** pendências e encerramento (11/12 é a data limite).
-- O que atrasar passa para a sessão seguinte; não cortar escopo sozinho, avisar o Wanderson em 1 linha.
+## Escopo e calendário (encerrado em 28/11/2026)
+Todas as etapas do plano foram feitas em 28/11, antes do prazo de 11/12: V3.3, V3.4, V3.5, pendências e encerramento. As sessões agendadas neste PC estão desativadas e a rotina antiga da nuvem, pausada.
 
 ## V3.0 — perfis e modo ALG (feita em 05/11/2026)
 **Perfis (`src/engine/profiles.js`):** cada perfil tem `id`, `name` (título no topo), `model`, `keys` e `keyById` (mapa de teclas), `modes` (`['rpn','alg']` na 12C), `indicators` do visor e `brackets` (linhas de ligação). `registerProfile` / `getProfile` / `listProfiles` / `hasProfile`. Hoje há dois: `12c` (clássica: só RPN, tema Gold, 7 indicadores, sem rótulos RPN/ALG e g ( )) e `12cp` (Platinum: RPN e ALG, tema Platinum, 10 indicadores, rótulos f RPN/f ALG e g ( ) em `KEYS_PLATINUM`, título em duas linhas "Platinum" / "12c" via `title`). Um perfil novo é registrar um objeto desses (e dados de verso em `VERSO_BY_PROFILE`, em `verso-data.js`).
@@ -99,7 +94,8 @@ Perfil `16c` (`kind: 'int'` em `profiles.js`) com motor próprio **`engine16.js`
 - **Ponto flutuante (etapa 3, 08/11/2026):** `float16.js` (arredondamento a 10 dígitos, formato fixo 0-9 e científico, Y×2^X ao entrar, truncamento ao voltar) e, no `engine16.js`, `fmode`/`fst`/`fregs`/`fent`. `f FLOAT n` (ou `.` para científico) entra no modo decimal; HEX/DEC/OCT/BIN voltam ao inteiro. Em decimal funcionam dígitos, `.`, `f CHS` (EEX), CHS, BSP, ENTER, x≷y, R↓/R↑, + − × ÷, 1/x, √x, LSTx, CLx, STO/RCL, testes e programas; o resto (bits, bases, janelas) não age. Estouro vai a ±9,999999999e99 com flag 5; divisão por zero e √ de negativo dão Error 0; RCL de registrador com inteiro não nulo dá Error 6. Segundo o manual: carry (flag 4) não muda em decimal e CHS não encerra a digitação decimal.
 - **GTO . nnn** (3 dígitos, RUN e PRGM, não programável, Error 4 se a linha não existe) feito em 08/11/2026.
 - **Etapa 4 (26/11/2026), conferida com o Collector's Edition Owner's Handbook, edição 2, nov/2025** (https://literature.hpcalc.org/official/hp16c-ce-oh-en.pdf; testes em `tests/engine/hp16c-manual.test.js`, com as páginas). Corrigido: DBL÷/DBLR leem Y (alto) e Z (baixo); DBL× e DBL÷ em complemento de 1; Error 0 quando o quociente não cabe; SB, CB e B? usam palavra em Y e bit em X (SB/CB descem a pilha, B? não mexe); WSIZE desce a pilha, usa o valor absoluto e dá Error 2 acima de 64; limites de MASKL/MASKR e das rotações; × não mexe no carry; RMD não mexe em flags; √x não mexe em G; empréstimo no complemento de 1; 1/x só no decimal; janela de 8 dígitos em BIN; liga em HEX; visor `P-b r-rrr`; decimal fixa 56 bits e a volta ao inteiro dá mantissa de 32 bits em Y e expoente de 2 em X; complemento, STATUS, SF/CF e CLEAR REG no decimal; registrador I com 68 bits e (i) pelo valor absoluto. Programas gravados antes (SB/CB/B? com dígito) continuam rodando como antes. O manual não tem Desfazer.
-- **Pendências conhecidas da 16C:** memória dinâmica (registradores conforme o programa, até 406 por (i); o app fica fixo em 32); STO/RCL I e (i) no decimal; f CLEAR PREFIX (mantissa) no decimal; limite do EEX (mantissa com mais de 7 inteiros); na volta ao inteiro o app zera Z, T e LAST X (o manual diz que a pilha não é apagada, mas o app não imita o formato BCD). **A confirmar** (o manual não é explícito): B? não mexer na pilha.
+- **Pendências da 16C que ficaram** (motivo): memória dinâmica de registradores (o app fica fixo em 32; mudar altera o formato salvo e os endereços indiretos); Z, T e LAST X zerados na volta ao inteiro (o app não imita o formato interno da máquina no modo decimal); a mantissa de f CLEAR PREFIX aparece até a próxima tecla, e não enquanto a tecla é apertada. **A confirmar:** B? não mexer na pilha.
+- **Resolvidas em 28/11:** registrador I único nos dois modos (STO/RCL I, (i), x≷I, x≷(i), GTO I, GSB I, ISZ, DSZ no decimal), mantissa no decimal, limite do EEX e digitação fora da faixa no decimal.
 
 ## V3.2 — Black-Scholes (26/11/2026)
 Desenho aprovado: `docs/superpowers/specs/2026-11-26-black-scholes-design.md` (baseado nos programas ANBIMA v1.2: C-Pro I 1.9.4 e C-Pro R 3.3.4).
@@ -124,7 +120,7 @@ Perfil `15c` ("Calc 15c", `kind: 'sci'`, `advanced: true`). Motor `engine15.js` 
 ## Próximo passo
 **Marcas e temas (feito):** Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Gold" / "Platinum" grande e "Calc 12c" pequeno embaixo. Em Configurações o tema da placa do próprio modelo se chama **Padrão** (dourada na clássica, prateada na Platinum) e o outro é **Retro**; no modo desenvolvedor a lista também mostra a placa da outra marca ("Platinum" na clássica, "Gold" na Platinum). Lista de modelos: "Calc 12c Gold", "Calc 12c Platinum", "Calc 16c Dev" (marca da 16C: **Dev** grande e "Calc 16c" pequeno embaixo; combinar com tema próprio escuro, f laranja e g azul).
 
-**Próxima etapa:** em 07/12, os dois manuais, conforme `docs/RODADAS-FINAIS.md`. As pendências conhecidas da 16C e da V3.3 seguem em aberto.
+**Calc RPN fechada.** O que resta depende dele (testes no celular e em aparelho real) ou ficou registrado como pendência com o motivo. As pendências conhecidas da 16C e da V3.3 seguem em aberto.
 
 V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma conversa nova. Ela será o 2º perfil: registrar em `profiles.js` com mapa de teclas próprio (sem `modes` ALG, `indicators` próprios), engine de inteiros e verso próprio. Prompt curto sugerido: "Projeto Calc 12c: https://github.com/vavastack/calc12c. Leia CLAUDE.md, docs/HANDOFF.md, docs/HISTORICO.md e docs/CALCULADORAS.md. Depois execute a V3.1 (HP-16C) conforme o plano da V3 no HANDOFF. Responda em português."
 
@@ -152,6 +148,8 @@ V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma convers
 - 2026-11-28: o Wanderson autorizou o commit local da HP-15C parte 1 (branch `v3.4`; push só com novo OK).
 - 2026-11-28: o Wanderson mandou começar a parte 2 da HP-15C em 28/11 (antecipada de 03/12); a sessão agendada de 03/12 foi desativada.
 - 2026-11-28: o Wanderson autorizou commitar e publicar a V3.4 (junção de `v3.4` na `main` e push).
+- 2026-11-28: o Wanderson mandou fazer agora as rodadas restantes (manuais, pendências e encerramento); as sessões de 07/12 e 10/12 foram desativadas.
+- 2026-11-28: o Wanderson autorizou commitar e publicar o encerramento.
 
 ## Elos com outros projetos
 - Métricas de venda da Calc RPN (dono: Calc RPN; consumidor: Escritório MW): contrato de dados a definir (vendas, receita, acessos), versionado. Hoje sem dado de venda.
@@ -160,14 +158,16 @@ V3.1 — HP-16C (bases, bits, motor de inteiros de largura fixa), em uma convers
 - (28/11) A HP-15C Collector's Edition difere da original: 99 registradores e 672 bytes (a original tinha 67 e 448) e matrizes limitadas só pela memória. **Adotado:** seguir a Collector's Edition, que é o manual autorizado. Se preferir a original, mudam os limites de memória e o texto do `g MEM`.
 
 ## Não conferido
+- Correções da 16C do encerramento e os manuais: revisados só pelo Codex (sem Opus, para poupar o limite); os últimos ajustes têm teste, sem nova revisão.
 - V3.4 (HP-15C, parte 1) sem aparelho real e sem teste no celular; SOLVE e ∫ conferidos só pelos exemplos do manual.
 - V3.3 sem aparelho real (HP-10C e 11C) e sem teste no celular; conferida pelos exemplos dos manuais e no Chromium de teste.
 - Etapa 4 da 16C não conferida em aparelho real nem no celular.
 - V3.2 não conferida no celular (teclado numérico do aparelho e instalação); só no Chromium de teste.
 - Instalação do app depois da mudança no manifest embutido: conferida só no Chromium de teste (sem erros), não no celular.
-- Testes de tempo instáveis em `tests/ui`: `reflex.spec.js` (linha 44) e `glow.spec.js` (linha 21) falham de vez em quando e passam ao repetir (a falha perto da linha 90 do `reflex` foi corrigida na V3.2).
+- Testes de tela que falhavam de vez em quando (`glow.spec.js`, `reflex.spec.js`) foram ajustados em 28/11 e passaram em repetições; observar nas próximas rodadas. O do modo desenvolvedor (7 toques) falhou uma vez em 28/11 e passou ao repetir.
 
 ## Registro (últimas 10 entradas)
+- 2026-11-28 | interativo | V3.5 manuais, pendências da 16C, testes de tela e encerramento; revisão Codex (todos os achados tratados); publicação autorizada | consumo: 1 revisão Codex (95 mil)
 - 2026-11-28 | interativo | V3.4 parte 2: SOLVE e integral; revisão Codex (8 de 10 corrigidos) e Opus (2 importantes corrigidos); parou uma vez no limite de gastos | consumo: 1 revisão Codex (95 mil), 1 Opus (cerca de 163 mil)
 - 2026-11-28 | agendado | V3.4 HP-15C parte 1 (base, complexos, matrizes), 602 testes do motor e 152 de interface verdes; sem commit | consumo: manual da 15C lido por trechos; sem busca na web e sem revisor
 - 2026-11-28 | interativo | V3.3 fechada: achados do Codex (7 de 8) e do Opus corrigidos; publicação autorizada | consumo: 1 revisão Opus (cerca de 188 mil tokens), Codex rodado em 27/11

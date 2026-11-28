@@ -219,3 +219,83 @@ test('estado antigo salvo no decimal com outra palavra converte em 56 bits', () 
   const e = run(restoreEngine(JSON.stringify(saved)), 'hex');
   assert.equal(e.state.stack.y, String(2n ** 31n));
 });
+
+test('p.68-69: STO I, RCL I e (i) no modo decimal usam o número decimal e a parte inteira dele', () => {
+  const e = run(E(), 'f rcl 2 3 dot 7 sto f sst g bsp');
+  assert.equal(e.state.texts.idx, '3,70');
+  run(e, 'rcl f sst');
+  assert.equal(disp(e), '3,70');
+  run(e, '9 sto f rs'); // (i) = R3
+  assert.equal(e.state.texts.regs[3], '9,00');
+  run(e, 'g bsp rcl f rs');
+  assert.equal(disp(e), '9,00');
+  assert.equal(restoreEngine(e.serialize()).state.texts.idx, '3,70');
+});
+
+test('p.99: RI guardado no modo inteiro dá Error 6 quando lido no decimal', () => {
+  for (const seq of ['rcl f sst', 'rcl f rs', 'sto f rs']) {
+    const e = run(E(), '5 sto f sst f rcl 2');
+    run(e, seq);
+    assert.equal(e.state.error?.code, 6, seq);
+  }
+});
+
+test('p.58: f CLEAR PREFIX mostra os 10 algarismos da mantissa no modo decimal', () => {
+  const e = run(E(), 'f rcl 3 4 5 g oct f bsp');
+  assert.equal(disp(e), '6708203932');
+  assert.equal(disp(run(e, 'enter')), '6,708');
+});
+
+test('p.58: EEX não age com mais de sete inteiros nem com número menor que 0,000001', () => {
+  const grande = run(E(), 'f rcl 2 1 2 3 4 5 6 7 8 f chs 2');
+  assert.equal(grande.state.stack.x, '123456782'); // o 2 entrou na mantissa
+  const pequeno = run(E(), 'f rcl 2 dot 0 0 0 0 0 0 1 f chs 2');
+  assert.equal(pequeno.state.stack.x, '1.2e-7');
+  const normal = run(E(), 'f rcl 2 1 2 3 4 5 6 7 f chs 2');
+  assert.equal(normal.state.stack.x, '123456700');
+});
+
+// Achados da revisão final (28/11/2026)
+const dec = (seq) => run(E(), `f rcl 2 ${seq}`);
+
+test('GTO I, GSB I, ISZ e DSZ no decimal usam o I decimal', () => {
+  const e = run(E(), 'g rs g gto 3 9 g gsb g rs f rcl 2 3 dot 7 sto f sst');
+  run(e, 'gsb f sst');
+  assert.equal(disp(e), '9,00');
+  run(e, 'g dec'); // ISZ
+  assert.equal(e.state.texts.idx, '4,70');
+  run(e, 'g hex'); // DSZ
+  assert.equal(e.state.texts.idx, '3,70');
+  const ruim = run(E(), '5 sto f sst f rcl 2 g dec');
+  assert.equal(ruim.state.error?.code, 6);
+});
+
+test('I é um registrador só: o gravado por último vale nos dois modos', () => {
+  const e = run(E(), '5 sto f sst f rcl 2 3 sto f sst dec rcl f sst');
+  assert.equal(disp(e), '3 d');
+});
+
+test('gravar por (i) no modo inteiro apaga o decimal antigo do registrador', () => {
+  const e = run(E(), 'f rcl 2 9 sto 3 dec 3 sto f sst 7 sto f rs f rcl 2 rcl 3');
+  assert.equal(e.state.error?.code, 6);
+});
+
+test('digitar além da faixa no decimal fica no máximo e o estado continua abrindo', () => {
+  const e = dec('9 9 f chs 9 9');
+  assert.equal(e.state.stack.x, '9.999999999e+99');
+  assert.doesNotThrow(() => restoreEngine(e.serialize()));
+});
+
+test('x≷I e x≷(i) trocam também no decimal', () => {
+  const e = dec('3 sto f sst 9 f gto');
+  assert.equal(disp(e), '3,00');
+  assert.equal(e.state.texts.idx, '9,00');
+  const i = dec('8 sto 3 3 sto f sst 5 f gsb');
+  assert.equal(disp(i), '8,00');
+  assert.equal(i.state.texts.regs[3], '5,00');
+});
+
+test('f CLEAR PREFIX não vira linha de programa', () => {
+  const e = run(E(), 'g rs f bsp');
+  assert.equal(e.prog.length, 0);
+});

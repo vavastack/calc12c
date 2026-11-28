@@ -27,7 +27,8 @@ test('tocar em f faz a tecla brilhar e os rótulos dourados pulsarem; o brilho s
   assert.equal(await anim(key(p, 'f'), '::after'), 'glow-key');
   assert.equal(await anim(key(p, 'n').locator('.lf')), 'glow-label');
   assert.equal(await anim(key(p, 'n').locator('.lg')), 'none');
-  await p.waitForTimeout(700);
+  // espera o fim da animação em vez de um tempo fixo (aparelho carregado atrasa o animationend)
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('button.key[data-id="f"]'), '::after').animationName === 'none', null, { timeout: 2500 }); // animação de 600 ms
   assert.equal(await anim(key(p, 'f'), '::after'), 'none');
   await app.close();
 });
@@ -97,7 +98,7 @@ test('toque: realce só na tecla tocada, a partir do ponto do dedo, sem mexer no
   assert.equal(await anim(key(p, '7'), '::after'), 'glow-touch');
   assert.equal(await p.locator('button.key.touch').count(), 1); // só uma tecla acende
   assert.equal(await anim(key(p, '8'), '::after'), 'none');
-  await p.waitForTimeout(700);
+  await p.waitForFunction(() => !document.querySelector('button.key.touch'), null, { timeout: 2500 });
   assert.equal(await p.locator('.reflex').evaluate((e) => e.style.transform), antes);
   assert.equal(await p.locator('button.key.touch').count(), 0);
   await app.close();

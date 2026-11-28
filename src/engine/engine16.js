@@ -55,6 +55,7 @@ export class Engine16 {
     this.fmode = null; // null = inteiro; 0..9 casas ou 'sci' = decimal (f FLOAT)
     this.fst = { x: 0, y: 0, z: 0, t: 0, l: 0 };
     this.fregs = new Map(); // registradores que guardam decimais
+    this.fidx = null; // número decimal guardado em I (null = I está no formato inteiro)
     this.fent = null; // digitação decimal em curso: { m, e, mneg, eneg }
   }
 
@@ -76,7 +77,7 @@ export class Engine16 {
       parens: 0,
       stack: fl ? { x: String(f.x), y: String(f.y), z: String(f.z), t: String(f.t), lastX: String(f.l) } : { x: String(x), y: String(y), z: String(z), t: String(t), lastX: String(l) },
       texts: fl
-        ? { x: ftext(f.x), y: ftext(f.y), z: ftext(f.z), t: ftext(f.t), lastX: ftext(f.l), regs: this.regs.map((r, n) => (this.fregs.has(n) ? ftext(this.fregs.get(n)) : text(r))), idx: text(this.idx) }
+        ? { x: ftext(f.x), y: ftext(f.y), z: ftext(f.z), t: ftext(f.t), lastX: ftext(f.l), regs: this.regs.map((r, n) => (this.fregs.has(n) ? ftext(this.fregs.get(n)) : text(r))), idx: this.fidx === null ? text(this.idx) : ftext(this.fidx) }
         : { x: text(x), y: text(y), z: text(z), t: text(t), lastX: text(l), regs: this.regs.map(text), idx: text(this.idx) },
       regs: this.regs.map((r, n) => (this.fregs.has(n) ? String(this.fregs.get(n)) : String(r))),
       float: this.fmode,
@@ -193,6 +194,7 @@ export class Engine16 {
       if (pre === 'g' && id === 'rs') { this.rec = []; this.shift = null; this.prgm = false; return; }
       if (pre === 'g' && id === 'sst') { this.rec = []; this.shift = null; this.pc = Math.max(this.pc - 1, 0); return; }
       if (pre === 'f' && id === 'rdown') { this.rec = []; this.shift = null; this.prog = []; this.pc = 0; this.ret = []; return; }
+      if (pre === 'f' && id === 'bsp') { this.rec = []; this.shift = null; return; } // CLEAR PREFIX não se grava
     }
     r.push(id);
     this.shift = null;
@@ -261,11 +263,16 @@ export class Engine16 {
     }
     if (shift === null && id === 'sst') { this._commit(); if (!this.running) this._step(); return true; }
     if (shift === 'f' && id === 'rdown') { this.pc = 0; this.ret = []; return true; }
-    if (this.fmode !== null && shift === 'f' && (id === 'gto' || id === 'gsb' || id === '6')) return true; // sem efeito em decimal
+    if (this.fmode !== null && shift === 'f' && id === '6') return true; // B? não tem efeito em decimal
+    if (this.fmode !== null && shift === 'f' && (id === 'gto' || id === 'gsb')) {
+      this._floatSwap(id === 'gsb');
+      return true;
+    }
     if (shift === 'f' && id === 'rcl') { this._commit(); this.pending = 'float'; return true; }
     if (shift === 'f' && id === 'gto') {
       this._commit();
       [this.st.x, this.idx] = [this._fromIdx(), this._toIdx(this.st.x)];
+      this.fidx = null;
       this.lift = true;
       this._record('x≷I');
       return true;
@@ -274,6 +281,7 @@ export class Engine16 {
       this._commit();
       const n = this._indirect();
       [this.st.x, this.regs[n]] = [this._reg(n), this.st.x];
+      this.fregs.delete(n);
       this.lift = true;
       this._record('x≷(i)');
       return true;
@@ -291,8 +299,16 @@ export class Engine16 {
     if (id === 'gto') { this._commit(); this.pending = 'lbl'; return true; }
     if (id === 'hex' || id === 'dec') {
       this._commit();
-      const next = toSigned(this.idx, IDX_WS, this.cmp) + (id === 'hex' ? -1n : 1n);
+      const step = id === 'hex' ? -1 : 1;
+      if (this.fmode !== null) {
+        const v = this._fround(this._floatIdx() + step);
+        this._setFloatIdx(v);
+        if (v === 0) this._skip();
+        return true;
+      }
+      const next = toSigned(this.idx, IDX_WS, this.cmp) + BigInt(step);
       this.idx = toRaw(next, IDX_WS, this.cmp);
+      this.fidx = null;
       if (next === 0n) this._skip();
       return true;
     }
@@ -374,7 +390,8 @@ export class Engine16 {
   }
 
   _fsync() {
-    this.fst.x = this._fentryValue();
+    const v = this._fentryValue();
+    this.fst.x = Math.abs(v) > F_MAX || (v !== 0 && Math.abs(v) < 1e-99) ? this._fround(v) : v;
   }
 
   _floatKey(shift, id) {
@@ -459,6 +476,11 @@ export class Engine16 {
       return; // as demais teclas não funcionam em decimal
     }
     if (shift === 'f' && id === 'chs') { // EEX
+      // não age com mais de sete inteiros nem com número menor que 0,000001 (p. 58)
+      if (this.fent !== null && this.fent.e === null) {
+        const m = this.fent.m;
+        if (m.split('.')[0].length > 7 || (Number(m) !== 0 && Number(m) < 1e-6)) return;
+      }
       this._fstart();
       if (this.fent.e === null) this.fent.e = '';
       return this._fsync();
@@ -467,6 +489,10 @@ export class Engine16 {
       if (id === '1' || id === '2' || id === '3') this.cmp = id === '3' ? 'u' : id; // complemento segue ativo (p. 58)
       else if (id === 'dot') this._status();
       else if (id === 'xy') this._clearRegs();
+      else if (id === 'bsp') { // CLEAR PREFIX: os 10 algarismos da mantissa (p. 58)
+        this._fcommit();
+        this.temp = Math.abs(f.x).toExponential(9).replace(/e.*|\./g, '');
+      }
       return;
     }
     if (shift === 'g') {
@@ -506,8 +532,16 @@ export class Engine16 {
   _floatReg(mode, key) {
     const d = digitOf(key.id);
     if (key.id === 'dot' && !mode.endsWith('.')) { this.pending = mode + '.'; return; }
-    if (d === null) return;
-    const n = parseInt(d, 16) + (mode.endsWith('.') ? 16 : 0);
+    if (key.id === 'sst' && !mode.endsWith('.')) { // I
+      if (mode === 'sto') {
+        this._setFloatIdx(this.fst.x);
+        this.lift = true;
+      } else this._fpush(this._floatIdx());
+      return;
+    }
+    const indirect = key.id === 'rs' && !mode.endsWith('.'); // (i): vale a parte inteira de I (p. 69)
+    if (d === null && !indirect) return;
+    const n = indirect ? Math.trunc(Math.abs(this._floatIdx())) : parseInt(d, 16) + (mode.endsWith('.') ? 16 : 0);
     if (n >= this.regs.length) throw err16(3);
     if (mode.startsWith('sto')) {
       this.fregs.set(n, this.fst.x);
@@ -516,6 +550,38 @@ export class Engine16 {
       if (!this.fregs.has(n) && this.regs[n] !== 0n) throw new CalcError(6, 'Conteúdo inválido para o modo decimal');
       this._fpush(this.fregs.get(n) ?? 0);
     }
+  }
+
+  // I é um só: gravar no decimal deixa no inteiro a parte inteira do número.
+  _setFloatIdx(v) {
+    this.fidx = v;
+    const whole = BigInt(Math.trunc(this.cmp === 'u' ? Math.abs(v) : v));
+    this.idx = toRaw(whole, IDX_WS, this.cmp);
+  }
+
+  // x≷I e x≷(i) no modo decimal.
+  _floatSwap(indirect) {
+    this._fcommit();
+    const f = this.fst;
+    if (!indirect) {
+      const old = this._floatIdx();
+      this._setFloatIdx(f.x);
+      f.x = old;
+    } else {
+      const n = Math.trunc(Math.abs(this._floatIdx()));
+      if (n >= this.regs.length) throw err16(3);
+      if (!this.fregs.has(n) && this.regs[n] !== 0n) throw new CalcError(6, 'Conteúdo inválido para o modo decimal');
+      const old = this.fregs.get(n) ?? 0;
+      this.fregs.set(n, f.x);
+      f.x = old;
+    }
+    this.lift = true;
+  }
+
+  // I lido no modo decimal: só se foi guardado nele (ou se está zerado); senão Error 6 (p. 99).
+  _floatIdx() {
+    if (this.fidx === null && this.idx !== 0n) throw new CalcError(6, 'Conteúdo inválido para o modo decimal');
+    return this.fidx ?? 0;
   }
 
   // Registrador apontado por I (o valor de I como número sem sinal).
@@ -1038,8 +1104,9 @@ export class Engine16 {
       if (mode === 'gto' && id === 'dot') { this.pending = 'gtodot'; this.gbuf = ''; return; }
       let lab = id;
       if (id === 'sst') {
-        if (this.idx > 15n) throw err16(4);
-        lab = labelKey(Number(this.idx));
+        const n = this.fmode === null ? this.idx : BigInt(Math.trunc(Math.abs(this._floatIdx())));
+        if (n > 15n) throw err16(4);
+        lab = labelKey(Number(n));
       } else if (d === null) return;
       const to = this._findLabel(lab);
       if (mode === 'gsb') {
@@ -1058,12 +1125,12 @@ export class Engine16 {
         return;
       }
       if (id === 'sst' && !mode.endsWith('.')) {
-        if (mode === 'sto') { this.idx = this._toIdx(s.x); this.lift = true; } else this._push(this._fromIdx());
+        if (mode === 'sto') { this.idx = this._toIdx(s.x); this.fidx = null; this.lift = true; } else this._push(this._fromIdx());
         return;
       }
       if (id === 'rs' && !mode.endsWith('.')) {
         const n = this._indirect();
-        if (mode === 'sto') { this.regs[n] = s.x; this.lift = true; } else this._push(this._reg(n));
+        if (mode === 'sto') { this.regs[n] = s.x; this.fregs.delete(n); this.lift = true; } else this._push(this._reg(n));
         return;
       }
       if (d === null) return;
@@ -1171,6 +1238,7 @@ export class Engine16 {
       fmode: this.fmode,
       fst: Object.fromEntries(Object.entries(this.fst).map(([k, v]) => [k, v])),
       fregs: [...this.fregs.entries()],
+      fidx: this.fidx,
     });
   }
 
@@ -1222,6 +1290,7 @@ export class Engine16 {
       e.ws = FLOAT_WS; // estados salvos antes da etapa 4 guardavam outra palavra no decimal
       e.fst = { x: o.fst.x, y: o.fst.y, z: o.fst.z, t: o.fst.t, l: o.fst.l };
     }
+    if (typeof o.fidx === 'number' && okF(o.fidx)) e.fidx = o.fidx;
     if (Array.isArray(o.fregs)) for (const [n, v] of o.fregs) if (Number.isInteger(n) && n >= 0 && n < e.regs.length && okF(v)) e.fregs.set(n, v);
     for (const k of ['x', 'y', 'z', 't', 'l']) e.st[k] = big(o.st[k], o.ws);
     o.regs.slice(0, e.regs.length).forEach((v, n) => { e.regs[n] = big(v, 64); }); // podem ser mais largos que a palavra atual

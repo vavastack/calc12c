@@ -7,8 +7,8 @@ Os pesos são estimativa de esforço (18 no total).
 |---|---|---|---|
 | 28/11 (sáb) 14h50 | HP-15C, parte 1: plano, base a partir da 11C, complexos e matrizes | 7 | exemplos do manual testados |
 | 28/11 (feita; era 03/12) | HP-15C, parte 2: SOLVE, integração e revisão de fechamento (Opus + Codex) | 5 | achados corrigidos; relatório em `docs/revisoes/` |
-| 07/12 (seg) | Os dois manuais: `docs/MANUAL-CURTO.md` e `docs/MANUAL.md` | 3 | manuais completos |
-| 10/12 (qui) | Pendências e encerramento | 3 | pendências resolvidas ou listadas com o motivo; "Calc RPN fechada" |
+| 28/11 (feita; era 07/12) | Os dois manuais: `docs/MANUAL-CURTO.md` e `docs/MANUAL.md` | 3 | manuais completos |
+| 28/11 (feita; era 10/12) | Pendências e encerramento | 3 | pendências resolvidas ou listadas com o motivo; "Calc RPN fechada" |
 
 ## Regras de todas as rodadas
 - Responder em português. Ler `CLAUDE.md`, `docs/HANDOFF.md` e este arquivo; seguir o padrão MW (`F:\Wanderson\Projetos\Padrao-MW\projetos-code\PADRAO-PROJETOS-CODE.md`). "Decisões do chat" mais recente vale.

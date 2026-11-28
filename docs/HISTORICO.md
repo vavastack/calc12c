@@ -64,5 +64,8 @@ Programação completa (gravação em PRGM, GSB/GTO/RTN, LBL 0-F, DSZ/ISZ, oito 
 ## 4f. V3.4, parte 1 — HP-15C (28/11/2026)
 Perfil `15c` sobre o motor das científicas (`Engine15`): complexos com pilha imaginária, matrizes A-E com LU, memória de 99 registradores, programação ampliada e verso. 602 testes do motor e 152 de interface. SOLVE, integração e a revisão ficam para a parte 2.
 
+## 4g. V3.3 a V3.5 e encerramento (28/11/2026)
+HP-10C e 11C, HP-15C completa (complexos, matrizes, SOLVE e integral), os dois manuais, pendências da 16C e testes de tela. Tudo publicado em 28/11/2026.
+
 ## 5. Próximos passos
-V3.0 fechada. Ver `docs/HANDOFF.md`: V3.1 (HP-16C), V3.2 (Black-Scholes), V3.3 (10C e 11C), V3.4 (15C), V3.5 (manual próprio).
+Plano da V3 concluído. O que resta está em "Pendências" e "Não conferido" no `docs/HANDOFF.md`.

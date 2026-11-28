@@ -48,18 +48,19 @@ test('no máximo uma atualização por quadro (requestAnimationFrame)', async ()
   const r = await p.evaluate(async () => {
     const layer = document.querySelector('.reflex');
     let writes = 0;
+    const stamps = []; // o relógio das animações é o mesmo dentro de um quadro
     const desc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'transform');
-    Object.defineProperty(layer.style, 'transform', { configurable: true, get() { return desc.get.call(this); }, set(v) { writes++; desc.set.call(this, v); } });
+    Object.defineProperty(layer.style, 'transform', { configurable: true, get() { return desc.get.call(this); }, set(v) { writes++; stamps.push(document.timeline.currentTime); desc.set.call(this, v); } });
     let frames = 0;
     const count = () => { frames++; requestAnimationFrame(count); };
     requestAnimationFrame(count);
     // 200 eventos de mouse sintéticos num mesmo instante
     for (let i = 0; i < 200; i++) document.dispatchEvent(new PointerEvent('pointermove', { clientX: i * 2, clientY: 300 + i, bubbles: true }));
     await new Promise((ok) => setTimeout(ok, 120));
-    return { writes, frames };
+    return { writes, frames, distinct: new Set(stamps).size };
   });
   assert.ok(r.writes >= 1, 'deveria ter atualizado');
-  assert.ok(r.writes <= r.frames, `${r.writes} escritas em ${r.frames} quadros`);
+  assert.equal(r.distinct, r.writes, `${r.writes} escritas em ${r.distinct} quadros`);
   assert.ok(r.writes <= 12, `escritas demais: ${r.writes}`);
   await app.close();
 });
