@@ -142,8 +142,8 @@ export function parse15(keys, p) {
   return { state: 'more', shift: isPrefix(keys[n - 1]) ? keys[n - 1] : null };
 }
 
-// Funções que não viram linha de programa (p.80). SOLVE e ∫ entram na parte 2.
-const NOT_PROGRAMMABLE = new Set(['pr', 'sst', 'bst', 'bsp', 'clearPrgm', 'clearPrefix', 'mem', 'user', 'showIm', 'solve', 'integ']);
+// Funções que não viram linha de programa (p.80).
+const NOT_PROGRAMMABLE = new Set(['pr', 'sst', 'bst', 'bsp', 'clearPrgm', 'clearPrefix', 'mem', 'user', 'showIm']);
 export const programmable15 = (ins) => !NOT_PROGRAMMABLE.has(ins.op) && ins.arg?.goto === undefined;
 
 // A linha como deve ser gravada: no modo USER o acesso a matriz ganha o 'u'.

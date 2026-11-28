@@ -114,6 +114,9 @@ function extras15(fix) {
   const phasors = `${fix} g 7 2 enter 65 f tan f 1 3 enter 40 f tan f 1 plus g 1`;
   const system = `${fix} f chs 0 2 enter 2 f sin sqrt 2 enter 1 f sin exp f chs 1 f rcl 3.8 sto sqrt 7.2 sto sqrt 1.3 sto sqrt 0.9 chs sto sqrt 16.5 sto exp 22.1 chs sto exp f rcl f eex pow10 rcl chs exp rcl chs sqrt divide`;
   const square = `${fix} ${matrixA(['4', '7', '2', '6'])} f eex exp rcl chs sqrt`;
+  // sub-rotinas: 0 = x² − 3x − 10; 1 = cos(sen θ)
+  const quadratic = `${fix} g rs f rdown f sst 0 3 minus times 1 0 minus g gsb g rs`;
+  const bessel = `${fix} g rs f rdown f sst 1 sin cos g gsb g rs`;
   return [
     {
       id: 'cplx', tag: 'C', title: 'Números complexos', note: 'f I junta as duas partes; f (i) mostra a imaginária; g CF 8 sai do modo complexo. Manual da HP-15C CE, p. 120 a 135.',
@@ -144,6 +147,20 @@ function extras15(fix) {
           v('Determinante', `${square} f chs 9`),
           v('Inversa: elemento 1,1', `${square} recip f chs 1 rcl exp`),
         ]),
+      ],
+    },
+    {
+      id: 'solve', tag: '∫', title: 'SOLVE e integração', note: 'Escreva f(x) numa sub-rotina que começa com f LBL: a calculadora a executa várias vezes, com x na pilha. Manual, p. 180 a 204.',
+      items: [
+        item('solve-raiz', 'Raízes de x² − 3x − 10', 'Digite duas estimativas, separadas por ENTER, e f SOLVE 0. Estimativas diferentes levam a raízes diferentes.', [
+          v('Gravar', quadratic),
+          v('Raiz positiva', 'g 5 8 0 enter 1 0 f divide 0', 'Gravar'),
+          v('Raiz negativa', 'g 5 8 0 enter 1 0 chs f divide 0', 'Gravar'),
+        ], { listing: ['001- f LBL 0', '002- 3', '003- −', '004- ×', '005- 1', '006- 0', '007- −', '008- g RTN'] }),
+        item('solve-integral', 'Integral de cos(sen θ)', 'Em radianos: limite inferior, ENTER, limite superior e f ∫ 1. A incerteza fica em Y (x≷y).', [
+          v('Gravar', bessel),
+          v('De 0 a π', 'g 5 8 g 8 0 enter g eex f times 1 g 7', 'Gravar'),
+        ], { listing: ['001- f LBL 1', '002- SIN', '003- COS', '004- g RTN'] }),
       ],
     },
   ];

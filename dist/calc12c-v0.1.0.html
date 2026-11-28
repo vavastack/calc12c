@@ -6174,7 +6174,7 @@ class EngineSci {
     if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean') throw bad();
     const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
     if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse(o.buf, p).state !== 'more')) throw bad();
-    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value));
+    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value)) && !/NaN|Infinity/.test(r.text);
     if (!Array.isArray(o.tape) || !o.tape.every(line) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 2 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
@@ -6465,8 +6465,8 @@ function parse15(keys, p) {
   return { state: 'more', shift: isPrefix(keys[n - 1]) ? keys[n - 1] : null };
 }
 
-// Funções que não viram linha de programa (p.80). SOLVE e ∫ entram na parte 2.
-const NOT_PROGRAMMABLE = new Set(['pr', 'sst', 'bst', 'bsp', 'clearPrgm', 'clearPrefix', 'mem', 'user', 'showIm', 'solve', 'integ']);
+// Funções que não viram linha de programa (p.80).
+const NOT_PROGRAMMABLE = new Set(['pr', 'sst', 'bst', 'bsp', 'clearPrgm', 'clearPrefix', 'mem', 'user', 'showIm']);
 const programmable15 = (ins) => !NOT_PROGRAMMABLE.has(ins.op) && ins.arg?.goto === undefined;
 
 // A linha como deve ser gravada: no modo USER o acesso a matriz ganha o 'u'.
@@ -6523,6 +6523,123 @@ function memory15({ dd, bytes, elements, complex }) {
 }
 
 return { COMPLEX_REGISTERS, parse15, programmable15, storedLine, validLine15, lineText15, lineBytes, memory15 };
+})();
+
+const __m_numeric15 = (() => {
+// SOLVE e integração numérica da HP-15C, como funções puras: recebem a função a avaliar.
+// O manual descreve o comportamento (Seções 13 e 14, Apêndices D e E), não o código da máquina.
+const { round10 } = __m_number;
+
+const MAX = 9.999999999e99;
+// Estimativas ficam na faixa da máquina: 10 algarismos, expoente de dois dígitos.
+const estimate = (v) => (Math.abs(v) > MAX ? Math.sign(v) * MAX : Math.abs(v) < 1e-99 ? 0 : round10(v));
+// Uma unidade no 10º algarismo de v.
+const unit = (v) => (v === 0 ? 1e-99 : 10 ** (Math.floor(Math.log10(Math.abs(v))) - 9));
+const adjacent = (a, b) => Math.abs(a - b) <= 1.5 * unit(Math.max(Math.abs(a), Math.abs(b)));
+const opposite = (u, v) => (u < 0 && v > 0) || (u > 0 && v < 0);
+
+// Raiz entre dois pontos de sinais opostos: secante com o ajuste de Illinois; bisseção se não avançar.
+function bracket(f, a, fa, b, fb) {
+  let wa = fa;
+  for (let n = 0; n < 200 && !adjacent(a, b); n++) {
+    let s = estimate(b - fb * ((b - a) / (fb - wa)));
+    const inside = s > Math.min(a, b) && s < Math.max(a, b);
+    if (!inside || n % 8 === 7) s = estimate((a + b) / 2);
+    if (s === a || s === b) break;
+    const fs = f(s);
+    if (fs === 0) return { found: true, x: s, prev: b, fx: 0 };
+    if (opposite(fs, fb)) {
+      a = b;
+      fa = fb;
+      wa = fb;
+    } else wa /= 2;
+    b = s;
+    fb = fs;
+  }
+  return Math.abs(fa) < Math.abs(fb) ? { found: true, x: a, prev: b, fx: fa } : { found: true, x: b, prev: a, fx: fb };
+}
+
+// Devolve { found, x, prev, fx }. Sem troca de sinal nem zero: found = false e x = o ponto de menor |f| achado.
+function solveRoot(f, first, second) {
+  let a = estimate(first);
+  let b = estimate(second);
+  // estimativas iguais: a outra difere em uma unidade no 7º algarismo (p.192)
+  if (a === b) b = b === 0 ? 1e-7 : estimate(b + 1000 * unit(b));
+  let fa = f(a);
+  let fb = f(b);
+  if (Math.abs(fa) < Math.abs(fb)) [a, fa, b, fb] = [b, fb, a, fa]; // b é sempre o melhor ponto
+  let fails = 0;
+  // tenta o ponto s: devolve o resultado se achou a raiz; true se melhorou
+  const attempt = (s) => {
+    const fs = f(s);
+    if (fs === 0) return { found: true, x: s, prev: b, fx: 0 };
+    if (opposite(fs, fb)) return bracket(f, b, fb, s, fs);
+    if (Math.abs(fs) < Math.abs(fb)) {
+      [a, fa, b, fb] = [b, fb, s, fs];
+      return true;
+    }
+    return false;
+  };
+  for (let n = 0; n < 120; n++) {
+    if (fb === 0) return { found: true, x: b, prev: a, fx: 0 };
+    if (opposite(fa, fb)) return bracket(f, a, fa, b, fb);
+    let step = fa === fb ? (a - b) / 2 : -fb * ((b - a) / (fb - fa));
+    const limit = 100 * Math.abs(a - b);
+    if (Math.abs(step) > limit) step = Math.sign(step) * limit;
+    const s = estimate(b + step);
+    let r = s === b || !Number.isFinite(s) ? false : attempt(s);
+    if (r === false) {
+      const mid = estimate((a + b) / 2);
+      r = mid === a || mid === b ? false : attempt(mid);
+      if (r === false) {
+        a = mid; // aproxima o outro ponto do melhor
+        fa = f(a);
+        fails++;
+      }
+    }
+    if (typeof r === 'object') return r;
+    if (r === true) fails = 0;
+    if (adjacent(a, b) || fails > 30) break;
+  }
+  if (fb === 0) return { found: true, x: b, prev: a, fx: 0 };
+  return { found: false, x: b, prev: a, fx: fb };
+}
+
+// Integral de a até b: Romberg sobre o ponto médio, com a troca de variável x = meio + metade·u(3 − u²)/2, que não
+// avalia a função nos extremos (p.199). `tolerance(fx)` é a incerteza da função naquele ponto (vem do formato do visor);
+// a mesma conta feita sobre ela dá a incerteza do resultado. Para quando três aproximações concordam.
+function integrate(f, a, b, tolerance, maxLevel = 15) {
+  if (a === b) return { value: 0, error: 0 };
+  const half = (b - a) / 2;
+  const mid = (a + b) / 2;
+  let sum = 0;
+  let doubt = 0;
+  let row = [];
+  const seen = [];
+  let error = 0;
+  for (let level = 1; level <= maxLevel; level++) {
+    const h = 2 ** (1 - level);
+    for (let i = 1; i < 2 ** level; i += 2) {
+      const u = -1 + i * h;
+      const weight = 1.5 * (1 - u * u);
+      const fx = f(round10(mid + half * (u * (3 - u * u)) / 2));
+      sum += weight * fx;
+      doubt += weight * tolerance(fx);
+    }
+    const next = [h * half * sum];
+    for (let j = 1; j < level; j++) next.push(next[j - 1] + (next[j - 1] - row[j - 1]) / (4 ** j - 1));
+    row = next;
+    seen.push(row[row.length - 1]);
+    error = Math.abs(h * half * doubt);
+    const [p, q, r] = seen.slice(-3);
+    if (level >= 5 && Math.abs(r - q) <= error && Math.abs(q - p) <= error) break;
+    // sem convergir até o fim: a incerteza passa a ser o quanto as aproximações ainda variam
+    if (level === maxLevel) error = Math.max(error, Math.abs(r - q), Math.abs(q - p));
+  }
+  return { value: seen[seen.length - 1], error };
+}
+
+return { solveRoot, integrate };
 })();
 
 const __m_complex = (() => {
@@ -6634,8 +6751,11 @@ function cpow(y, x) {
     // multiplicação repetida: potências inteiras saem sem o resíduo do logaritmo
     let r = cplx(1);
     for (let k = 0; k < Math.abs(x.re); k++) r = mul(r, y);
-    if (x.re < 0) r = div(cplx(1), r);
-    return out(r.re, r.im);
+    // se estourou no meio, o produto vira NaN: o caminho do logaritmo abaixo satura certo
+    if (Number.isFinite(r.re) && Number.isFinite(r.im)) {
+      if (x.re < 0) r = div(cplx(1), r);
+      return out(r.re, r.im);
+    }
   }
   return cexp(mul(x, lnRaw(y)));
 }
@@ -6648,8 +6768,12 @@ const half = (z) => cplx(z.re / 2, z.im / 2);
 const sinhRaw = (z) => cplx(Math.sinh(z.re) * Math.cos(z.im), z.im === 0 ? 0 : Math.cosh(z.re) * Math.sin(z.im));
 const coshRaw = (z) => cplx(Math.cosh(z.re) * Math.cos(z.im), z.im === 0 || z.re === 0 ? 0 : Math.sinh(z.re) * Math.sin(z.im));
 function tanhRaw(z) {
+  // num eixo só, a função real é exata (e perto de π/2 o infinito fica no eixo certo)
+  if (z.im === 0) return cplx(Math.tanh(z.re), 0);
+  if (z.re === 0) return cplx(0, Math.tan(z.im));
   if (Math.abs(z.re) > 350) return cplx(Math.sign(z.re), 0);
-  const d = Math.cosh(2 * z.re) + Math.cos(2 * z.im);
+  // cosh 2a + cos 2b escrito como 2(sinh² a + cos² b): sem subtrair números quase iguais
+  const d = 2 * (Math.sinh(z.re) ** 2 + Math.cos(z.im) ** 2);
   if (d === 0) return cplx(Infinity, 0);
   return cplx(Math.sinh(2 * z.re) / d, Math.sin(2 * z.im) / d);
 }
@@ -6667,6 +6791,11 @@ function atanhRaw(z) {
 function asinRaw(z) {
   if (z.im === 0 && Math.abs(z.re) <= 1) return cplx(Math.asin(z.re));
   if (z.im === 0) return cplx((Math.sign(z.re) * Math.PI) / 2, -Math.sign(z.re) * Math.acosh(Math.abs(z.re)));
+  // asin é ímpar: calcula do lado em que iz + √(1 − z²) soma parcelas de mesmo sinal
+  if (z.im > 0) {
+    const r = asinRaw(cplx(-z.re, -z.im));
+    return cplx(-r.re, -r.im);
+  }
   return timesMinusI(lnRaw(add(timesI(z), sqrtRaw(sub(cplx(1), mul(z, z))))));
 }
 const TRIG = {
@@ -6886,6 +7015,8 @@ const { OVERFLOW, clampResult, toPolar, toRect } = __m_scimath;
 const { formatDisplay } = __m_sciformat;
 const { isgStep, dseStep } = __m_programsci;
 const { parse15, programmable15, storedLine, validLine15, lineText15, lineBytes, memory15, COMPLEX_REGISTERS } = __m_program15;
+const { solveRoot, integrate } = __m_numeric15;
+const { round10 } = __m_number;
 const { cplx, cadd, csub, cmul, cdiv, cpow, csqrt, csq, cln, clog, crecip, cexp, cpow10, cabs, ctrig, chyper } = __m_complex;
 const { matrix, resize, elementwise, scalar, mul, transpose, rowNorm, frobenius, decompose, determinant, inverse, solve, residual, toPartitioned, toComplexForm, toTilde, fromTilde, MAX_ORDER } = __m_matrix;
 
@@ -6899,6 +7030,9 @@ const DEFAULT_DD = 19;
 const MAX_DD = 97;
 const MAX_RETURNS_15 = 7;
 const MAX_BUF = 8;
+const NEED = { solve: 5, integ: 23 }; // registradores livres exigidos (p.193 e p.204)
+const MAX_CALL_STEPS = 2000000; // passos de programa num SOLVE ou numa integral: não travar a tela
+const STOPPED = Symbol('interrompido'); // R/S, GTO 00 ou limite dentro da função
 
 const bad = () => new Error('estado salvo inválido');
 const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= OVERFLOW;
@@ -6996,11 +7130,11 @@ const OPS15 = {
   testLe: (e) => e._compare('le'),
   isg: (e, a) => e._loopOn(a, isgStep),
   dse: (e, a) => e._loopOn(a, dseStep),
-  solve: (e) => { e.temp = 'Em breve'; },
-  integ: (e) => { e.temp = 'Em breve'; },
+  solve: (e, a) => e._solve(a),
+  integ: (e, a) => e._integrate(a),
 };
 
-const TAPE15 = new Set(['matrix', 'cplx', 'swapIm', 'xch', 'dim']);
+const TAPE15 = new Set(['matrix', 'cplx', 'swapIm', 'xch', 'dim', 'solve', 'integ']);
 
 class Engine15 extends EngineSci {
   constructor(opts = {}) {
@@ -7012,6 +7146,12 @@ class Engine15 extends EngineSci {
     this.result = 'A';
     this.flags = new Array(8).fill(false); // 8 = modo complexo e 9 = estouro ficam à parte
     this.blink = false; // flag 9
+    this.active = []; // SOLVE e ∫ em andamento
+    this.floor = 0; // altura da pilha de retornos em que a função do SOLVE ou da ∫ termina
+    this.returned = false;
+    this.callSteps = 0;
+    this.lastY = 0;
+    this.stop = null;
   }
 
   reset() {
@@ -7084,7 +7224,8 @@ class Engine15 extends EngineSci {
   }
 
   _memory(changes = {}) {
-    return memory15({ dd: this.dd, bytes: this._bytes(), elements: this._elements(), complex: Boolean(this.stack.im), ...changes });
+    const m = memory15({ dd: this.dd, bytes: this._bytes(), elements: this._elements(), complex: Boolean(this.stack.im), ...changes });
+    return { ...m, uncommitted: m.uncommitted - this._reserved() };
   }
 
   // Cabe uma matriz de `size` elementos no lugar da matriz `name`?
@@ -7107,8 +7248,7 @@ class Engine15 extends EngineSci {
 
   // ---------- programação ----------
   _program(ins) {
-    if (ins.op === 'solve' || ins.op === 'integ') this.temp = 'Em breve';
-    else super._program(this._programmable(ins) ? { ...ins, line: storedLine(ins, this.user) } : ins);
+    super._program(this._programmable(ins) ? { ...ins, line: storedLine(ins, this.user) } : ins);
   }
 
   _write(line) {
@@ -7148,6 +7288,124 @@ class Engine15 extends EngineSci {
   _gsb(a) {
     if (a.indirect && !isMat(this.idx) && this.idx < 0) throw new CalcError(4); // linha não vale no GSB (p.271)
     super._gsb(a);
+  }
+
+  // ---------- SOLVE e integração ----------
+  _rtn() {
+    if (this.floor && this.ret.length === this.floor) {
+      this.returned = true;
+      this.halt = true;
+    } else super._rtn();
+  }
+
+  // Roda a sub-rotina do rótulo com x nos quatro níveis da pilha e devolve o que ficar em X.
+  _call(label, x) {
+    const s = this.stack;
+    s.x = s.y = s.z = s.t = x;
+    s.entering = false;
+    s.liftEnabled = true;
+    this.pc = this._findLabel(label);
+    this.returned = false;
+    this.halt = false;
+    while (!this.halt) {
+      if (++this.callSteps > MAX_CALL_STEPS) this._abandon(true);
+      if (this.pc > this.prog.length) this._endOfMemory();
+      else this._line(this.pc);
+    }
+    if (!this.returned) this._abandon(false);
+    this.lastY = s.y; // vai para T no fim do SOLVE (p.226)
+    this._numbers(1);
+    return s.x;
+  }
+
+  // A conta é abandonada: guarda onde a função parou, com os retornos feitos dentro dela (um R/S pode continuar).
+  _abandon(limit) {
+    this.stop = { pc: this.pc > this.prog.length ? 0 : this.pc, ret: this.ret.slice(this.floor).filter(Boolean), limit };
+    throw STOPPED;
+  }
+
+  // Registradores ocupados por SOLVE (5) ou integral (23) em andamento.
+  _reserved() {
+    return this.active.includes('integ') ? NEED.integ : this.active.length ? NEED.solve : 0;
+  }
+
+  // Prepara a chamada, entrega a função a `work` e restaura a posição do programa.
+  _withFunction(op, label, work) {
+    if (this.active.includes(op)) throw new CalcError(7);
+    this._numbers(2);
+    const need = op === 'integ' || this.active.includes('integ') ? NEED.integ : NEED.solve;
+    if (this._memory().uncommitted + this._reserved() < need) throw new CalcError(10);
+    const inProgram = this.running;
+    const outer = { pc: this.pc, ret: this.ret, floor: this.floor };
+    // dentro de um programa a própria instrução ocupa um retorno; a sub-rotina chamada ocupa outro (p.192)
+    const ret = [...outer.ret, ...(inProgram ? [0, 0] : [0])];
+    if (ret.length > MAX_RETURNS_15) throw new CalcError(5);
+    this._findLabel(label); // rótulo inexistente: Error 4 antes de mexer na pilha
+    if (!this.active.length) this.callSteps = 0;
+    this.active.push(op);
+    let stopped = false;
+    try {
+      const f = (x) => {
+        this.ret = [...ret];
+        this.floor = ret.length;
+        this.running = true;
+        return this._call(label, x);
+      };
+      return work(f);
+    } catch (e) {
+      if (e !== STOPPED) throw e;
+      stopped = true;
+      return null;
+    } finally {
+      this.active.pop();
+      this.floor = outer.floor;
+      this.running = inProgram;
+      if (stopped) {
+        this.halt = true;
+        if (!this.active.length) {
+          this.pc = this.stop.pc;
+          this.ret = this.stop.ret;
+          if (this.stop.limit) this.temp = 'Interrompido';
+        }
+      } else {
+        this.ret = outer.ret;
+        this.pc = outer.pc;
+        this.halt = false;
+      }
+      this.returned = false;
+      if (stopped && this.active.length) throw STOPPED; // interrompe também a conta de fora
+    }
+  }
+
+  // Resultado de SOLVE ou ∫: coloca os quatro níveis de uma vez.
+  _four(x, y, z, t) {
+    Object.assign(this.stack, { x, y, z, t, entering: false, liftEnabled: true });
+  }
+
+  _solve({ label }) {
+    this._numbers(2);
+    const { x, y } = this.stack;
+    const r = this._withFunction('solve', label, (f) => solveRoot(f, y, x));
+    if (!r) return;
+    this._four(r.x, r.prev, r.fx, this.lastY);
+    if (this.running) this._test(r.found); // sem raiz, o programa pula a linha seguinte
+    else if (!r.found) throw new CalcError(8);
+  }
+
+  // A incerteza de f(x) vem do formato: casas decimais em FIX; algarismos significativos em SCI e ENG (p.200).
+  _tolerance() {
+    const { mode, digits } = this.fmt;
+    if (mode === 'fix') return () => 0.5 * 10 ** -digits;
+    return (v) => 0.5 * 10 ** (-digits + (v === 0 ? -99 : Math.floor(Math.log10(Math.abs(v)))));
+  }
+
+  _integrate({ label }) {
+    this._numbers(2);
+    const { x: upper, y: lower } = this.stack;
+    const tolerance = this._tolerance();
+    const r = this._withFunction('integ', label, (f) => integrate(f, lower, upper, tolerance));
+    if (!r) return;
+    this._four(this._fin(round10(r.value)), this._fin(round10(r.error)), upper, lower);
   }
 
   // ---------- resultados ----------
@@ -7670,7 +7928,7 @@ class Engine15 extends EngineSci {
     if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean' || typeof o.blink !== 'boolean') throw bad();
     const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
     if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse15(o.buf, p).state !== 'more')) throw bad();
-    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value));
+    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value)) && !/NaN|Infinity/.test(r.text);
     if (!Array.isArray(o.tape) || !o.tape.every(line) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 8 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
@@ -8917,6 +9175,9 @@ function extras15(fix) {
   const phasors = `${fix} g 7 2 enter 65 f tan f 1 3 enter 40 f tan f 1 plus g 1`;
   const system = `${fix} f chs 0 2 enter 2 f sin sqrt 2 enter 1 f sin exp f chs 1 f rcl 3.8 sto sqrt 7.2 sto sqrt 1.3 sto sqrt 0.9 chs sto sqrt 16.5 sto exp 22.1 chs sto exp f rcl f eex pow10 rcl chs exp rcl chs sqrt divide`;
   const square = `${fix} ${matrixA(['4', '7', '2', '6'])} f eex exp rcl chs sqrt`;
+  // sub-rotinas: 0 = x² − 3x − 10; 1 = cos(sen θ)
+  const quadratic = `${fix} g rs f rdown f sst 0 3 minus times 1 0 minus g gsb g rs`;
+  const bessel = `${fix} g rs f rdown f sst 1 sin cos g gsb g rs`;
   return [
     {
       id: 'cplx', tag: 'C', title: 'Números complexos', note: 'f I junta as duas partes; f (i) mostra a imaginária; g CF 8 sai do modo complexo. Manual da HP-15C CE, p. 120 a 135.',
@@ -8947,6 +9208,20 @@ function extras15(fix) {
           v('Determinante', `${square} f chs 9`),
           v('Inversa: elemento 1,1', `${square} recip f chs 1 rcl exp`),
         ]),
+      ],
+    },
+    {
+      id: 'solve', tag: '∫', title: 'SOLVE e integração', note: 'Escreva f(x) numa sub-rotina que começa com f LBL: a calculadora a executa várias vezes, com x na pilha. Manual, p. 180 a 204.',
+      items: [
+        item('solve-raiz', 'Raízes de x² − 3x − 10', 'Digite duas estimativas, separadas por ENTER, e f SOLVE 0. Estimativas diferentes levam a raízes diferentes.', [
+          v('Gravar', quadratic),
+          v('Raiz positiva', 'g 5 8 0 enter 1 0 f divide 0', 'Gravar'),
+          v('Raiz negativa', 'g 5 8 0 enter 1 0 chs f divide 0', 'Gravar'),
+        ], { listing: ['001- f LBL 0', '002- 3', '003- −', '004- ×', '005- 1', '006- 0', '007- −', '008- g RTN'] }),
+        item('solve-integral', 'Integral de cos(sen θ)', 'Em radianos: limite inferior, ENTER, limite superior e f ∫ 1. A incerteza fica em Y (x≷y).', [
+          v('Gravar', bessel),
+          v('De 0 a π', 'g 5 8 g 8 0 enter g eex f times 1 g 7', 'Gravar'),
+        ], { listing: ['001- f LBL 1', '002- SIN', '003- COS', '004- g RTN'] }),
       ],
     },
   ];

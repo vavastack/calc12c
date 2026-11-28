@@ -11,6 +11,8 @@ import { OVERFLOW, clampResult, toPolar, toRect } from './scimath.js';
 import { formatDisplay } from './sciformat.js';
 import { isgStep, dseStep } from './programsci.js';
 import { parse15, programmable15, storedLine, validLine15, lineText15, lineBytes, memory15, COMPLEX_REGISTERS } from './program15.js';
+import { solveRoot, integrate } from './numeric15.js';
+import { round10 } from './number.js';
 import { cplx, cadd, csub, cmul, cdiv, cpow, csqrt, csq, cln, clog, crecip, cexp, cpow10, cabs, ctrig, chyper } from './complex.js';
 import { matrix, resize, elementwise, scalar, mul, transpose, rowNorm, frobenius, decompose, determinant, inverse, solve, residual, toPartitioned, toComplexForm, toTilde, fromTilde, MAX_ORDER } from './matrix.js';
 
@@ -24,6 +26,9 @@ const DEFAULT_DD = 19;
 const MAX_DD = 97;
 const MAX_RETURNS_15 = 7;
 const MAX_BUF = 8;
+const NEED = { solve: 5, integ: 23 }; // registradores livres exigidos (p.193 e p.204)
+const MAX_CALL_STEPS = 2000000; // passos de programa num SOLVE ou numa integral: não travar a tela
+const STOPPED = Symbol('interrompido'); // R/S, GTO 00 ou limite dentro da função
 
 const bad = () => new Error('estado salvo inválido');
 const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= OVERFLOW;
@@ -121,11 +126,11 @@ const OPS15 = {
   testLe: (e) => e._compare('le'),
   isg: (e, a) => e._loopOn(a, isgStep),
   dse: (e, a) => e._loopOn(a, dseStep),
-  solve: (e) => { e.temp = 'Em breve'; },
-  integ: (e) => { e.temp = 'Em breve'; },
+  solve: (e, a) => e._solve(a),
+  integ: (e, a) => e._integrate(a),
 };
 
-const TAPE15 = new Set(['matrix', 'cplx', 'swapIm', 'xch', 'dim']);
+const TAPE15 = new Set(['matrix', 'cplx', 'swapIm', 'xch', 'dim', 'solve', 'integ']);
 
 export class Engine15 extends EngineSci {
   constructor(opts = {}) {
@@ -137,6 +142,12 @@ export class Engine15 extends EngineSci {
     this.result = 'A';
     this.flags = new Array(8).fill(false); // 8 = modo complexo e 9 = estouro ficam à parte
     this.blink = false; // flag 9
+    this.active = []; // SOLVE e ∫ em andamento
+    this.floor = 0; // altura da pilha de retornos em que a função do SOLVE ou da ∫ termina
+    this.returned = false;
+    this.callSteps = 0;
+    this.lastY = 0;
+    this.stop = null;
   }
 
   reset() {
@@ -209,7 +220,8 @@ export class Engine15 extends EngineSci {
   }
 
   _memory(changes = {}) {
-    return memory15({ dd: this.dd, bytes: this._bytes(), elements: this._elements(), complex: Boolean(this.stack.im), ...changes });
+    const m = memory15({ dd: this.dd, bytes: this._bytes(), elements: this._elements(), complex: Boolean(this.stack.im), ...changes });
+    return { ...m, uncommitted: m.uncommitted - this._reserved() };
   }
 
   // Cabe uma matriz de `size` elementos no lugar da matriz `name`?
@@ -232,8 +244,7 @@ export class Engine15 extends EngineSci {
 
   // ---------- programação ----------
   _program(ins) {
-    if (ins.op === 'solve' || ins.op === 'integ') this.temp = 'Em breve';
-    else super._program(this._programmable(ins) ? { ...ins, line: storedLine(ins, this.user) } : ins);
+    super._program(this._programmable(ins) ? { ...ins, line: storedLine(ins, this.user) } : ins);
   }
 
   _write(line) {
@@ -273,6 +284,124 @@ export class Engine15 extends EngineSci {
   _gsb(a) {
     if (a.indirect && !isMat(this.idx) && this.idx < 0) throw new CalcError(4); // linha não vale no GSB (p.271)
     super._gsb(a);
+  }
+
+  // ---------- SOLVE e integração ----------
+  _rtn() {
+    if (this.floor && this.ret.length === this.floor) {
+      this.returned = true;
+      this.halt = true;
+    } else super._rtn();
+  }
+
+  // Roda a sub-rotina do rótulo com x nos quatro níveis da pilha e devolve o que ficar em X.
+  _call(label, x) {
+    const s = this.stack;
+    s.x = s.y = s.z = s.t = x;
+    s.entering = false;
+    s.liftEnabled = true;
+    this.pc = this._findLabel(label);
+    this.returned = false;
+    this.halt = false;
+    while (!this.halt) {
+      if (++this.callSteps > MAX_CALL_STEPS) this._abandon(true);
+      if (this.pc > this.prog.length) this._endOfMemory();
+      else this._line(this.pc);
+    }
+    if (!this.returned) this._abandon(false);
+    this.lastY = s.y; // vai para T no fim do SOLVE (p.226)
+    this._numbers(1);
+    return s.x;
+  }
+
+  // A conta é abandonada: guarda onde a função parou, com os retornos feitos dentro dela (um R/S pode continuar).
+  _abandon(limit) {
+    this.stop = { pc: this.pc > this.prog.length ? 0 : this.pc, ret: this.ret.slice(this.floor).filter(Boolean), limit };
+    throw STOPPED;
+  }
+
+  // Registradores ocupados por SOLVE (5) ou integral (23) em andamento.
+  _reserved() {
+    return this.active.includes('integ') ? NEED.integ : this.active.length ? NEED.solve : 0;
+  }
+
+  // Prepara a chamada, entrega a função a `work` e restaura a posição do programa.
+  _withFunction(op, label, work) {
+    if (this.active.includes(op)) throw new CalcError(7);
+    this._numbers(2);
+    const need = op === 'integ' || this.active.includes('integ') ? NEED.integ : NEED.solve;
+    if (this._memory().uncommitted + this._reserved() < need) throw new CalcError(10);
+    const inProgram = this.running;
+    const outer = { pc: this.pc, ret: this.ret, floor: this.floor };
+    // dentro de um programa a própria instrução ocupa um retorno; a sub-rotina chamada ocupa outro (p.192)
+    const ret = [...outer.ret, ...(inProgram ? [0, 0] : [0])];
+    if (ret.length > MAX_RETURNS_15) throw new CalcError(5);
+    this._findLabel(label); // rótulo inexistente: Error 4 antes de mexer na pilha
+    if (!this.active.length) this.callSteps = 0;
+    this.active.push(op);
+    let stopped = false;
+    try {
+      const f = (x) => {
+        this.ret = [...ret];
+        this.floor = ret.length;
+        this.running = true;
+        return this._call(label, x);
+      };
+      return work(f);
+    } catch (e) {
+      if (e !== STOPPED) throw e;
+      stopped = true;
+      return null;
+    } finally {
+      this.active.pop();
+      this.floor = outer.floor;
+      this.running = inProgram;
+      if (stopped) {
+        this.halt = true;
+        if (!this.active.length) {
+          this.pc = this.stop.pc;
+          this.ret = this.stop.ret;
+          if (this.stop.limit) this.temp = 'Interrompido';
+        }
+      } else {
+        this.ret = outer.ret;
+        this.pc = outer.pc;
+        this.halt = false;
+      }
+      this.returned = false;
+      if (stopped && this.active.length) throw STOPPED; // interrompe também a conta de fora
+    }
+  }
+
+  // Resultado de SOLVE ou ∫: coloca os quatro níveis de uma vez.
+  _four(x, y, z, t) {
+    Object.assign(this.stack, { x, y, z, t, entering: false, liftEnabled: true });
+  }
+
+  _solve({ label }) {
+    this._numbers(2);
+    const { x, y } = this.stack;
+    const r = this._withFunction('solve', label, (f) => solveRoot(f, y, x));
+    if (!r) return;
+    this._four(r.x, r.prev, r.fx, this.lastY);
+    if (this.running) this._test(r.found); // sem raiz, o programa pula a linha seguinte
+    else if (!r.found) throw new CalcError(8);
+  }
+
+  // A incerteza de f(x) vem do formato: casas decimais em FIX; algarismos significativos em SCI e ENG (p.200).
+  _tolerance() {
+    const { mode, digits } = this.fmt;
+    if (mode === 'fix') return () => 0.5 * 10 ** -digits;
+    return (v) => 0.5 * 10 ** (-digits + (v === 0 ? -99 : Math.floor(Math.log10(Math.abs(v)))));
+  }
+
+  _integrate({ label }) {
+    this._numbers(2);
+    const { x: upper, y: lower } = this.stack;
+    const tolerance = this._tolerance();
+    const r = this._withFunction('integ', label, (f) => integrate(f, lower, upper, tolerance));
+    if (!r) return;
+    this._four(this._fin(round10(r.value)), this._fin(round10(r.error)), upper, lower);
   }
 
   // ---------- resultados ----------
@@ -795,7 +924,7 @@ export class Engine15 extends EngineSci {
     if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean' || typeof o.blink !== 'boolean') throw bad();
     const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
     if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse15(o.buf, p).state !== 'more')) throw bad();
-    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value));
+    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value)) && !/NaN|Infinity/.test(r.text);
     if (!Array.isArray(o.tape) || !o.tape.every(line) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 8 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();

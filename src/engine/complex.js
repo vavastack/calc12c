@@ -106,8 +106,11 @@ export function cpow(y, x) {
     // multiplicação repetida: potências inteiras saem sem o resíduo do logaritmo
     let r = cplx(1);
     for (let k = 0; k < Math.abs(x.re); k++) r = mul(r, y);
-    if (x.re < 0) r = div(cplx(1), r);
-    return out(r.re, r.im);
+    // se estourou no meio, o produto vira NaN: o caminho do logaritmo abaixo satura certo
+    if (Number.isFinite(r.re) && Number.isFinite(r.im)) {
+      if (x.re < 0) r = div(cplx(1), r);
+      return out(r.re, r.im);
+    }
   }
   return cexp(mul(x, lnRaw(y)));
 }
@@ -120,8 +123,12 @@ const half = (z) => cplx(z.re / 2, z.im / 2);
 const sinhRaw = (z) => cplx(Math.sinh(z.re) * Math.cos(z.im), z.im === 0 ? 0 : Math.cosh(z.re) * Math.sin(z.im));
 const coshRaw = (z) => cplx(Math.cosh(z.re) * Math.cos(z.im), z.im === 0 || z.re === 0 ? 0 : Math.sinh(z.re) * Math.sin(z.im));
 function tanhRaw(z) {
+  // num eixo só, a função real é exata (e perto de π/2 o infinito fica no eixo certo)
+  if (z.im === 0) return cplx(Math.tanh(z.re), 0);
+  if (z.re === 0) return cplx(0, Math.tan(z.im));
   if (Math.abs(z.re) > 350) return cplx(Math.sign(z.re), 0);
-  const d = Math.cosh(2 * z.re) + Math.cos(2 * z.im);
+  // cosh 2a + cos 2b escrito como 2(sinh² a + cos² b): sem subtrair números quase iguais
+  const d = 2 * (Math.sinh(z.re) ** 2 + Math.cos(z.im) ** 2);
   if (d === 0) return cplx(Infinity, 0);
   return cplx(Math.sinh(2 * z.re) / d, Math.sin(2 * z.im) / d);
 }
@@ -139,6 +146,11 @@ function atanhRaw(z) {
 function asinRaw(z) {
   if (z.im === 0 && Math.abs(z.re) <= 1) return cplx(Math.asin(z.re));
   if (z.im === 0) return cplx((Math.sign(z.re) * Math.PI) / 2, -Math.sign(z.re) * Math.acosh(Math.abs(z.re)));
+  // asin é ímpar: calcula do lado em que iz + √(1 − z²) soma parcelas de mesmo sinal
+  if (z.im > 0) {
+    const r = asinRaw(cplx(-z.re, -z.im));
+    return cplx(-r.re, -r.im);
+  }
   return timesMinusI(lnRaw(add(timesI(z), sqrtRaw(sub(cplx(1), mul(z, z))))));
 }
 const TRIG = {

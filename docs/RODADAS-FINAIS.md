@@ -6,7 +6,7 @@ Os pesos são estimativa de esforço (18 no total).
 | Sessão | Entrega | Peso | Pronto quando |
 |---|---|---|---|
 | 28/11 (sáb) 14h50 | HP-15C, parte 1: plano, base a partir da 11C, complexos e matrizes | 7 | exemplos do manual testados |
-| 03/12 (qui) | HP-15C, parte 2: SOLVE, integração e revisão de fechamento (Opus + Codex) | 5 | achados corrigidos; relatório em `docs/revisoes/` |
+| 28/11 (feita; era 03/12) | HP-15C, parte 2: SOLVE, integração e revisão de fechamento (Opus + Codex) | 5 | achados corrigidos; relatório em `docs/revisoes/` |
 | 07/12 (seg) | Os dois manuais: `docs/MANUAL-CURTO.md` e `docs/MANUAL.md` | 3 | manuais completos |
 | 10/12 (qui) | Pendências e encerramento | 3 | pendências resolvidas ou listadas com o motivo; "Calc RPN fechada" |
 

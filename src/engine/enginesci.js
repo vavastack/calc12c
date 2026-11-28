@@ -790,7 +790,7 @@ export class EngineSci {
     if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean') throw bad();
     const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
     if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse(o.buf, p).state !== 'more')) throw bad();
-    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value));
+    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value)) && !/NaN|Infinity/.test(r.text);
     if (!Array.isArray(o.tape) || !o.tape.every(line) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 2 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();

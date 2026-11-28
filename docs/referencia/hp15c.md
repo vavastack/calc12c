@@ -40,7 +40,7 @@ Prefixo f dispensável depois de outro prefixo (p.78). Depois de STO, RCL, GTO, 
 
 ## 3. Memória (Apêndice C, p.213-218)
 99 registradores: RI, R0 e R1 fixos; R2 a R97 repartidos entre **dados** (até R`dd`, inicial 19) e **área comum** (97 − dd, inicial 78). A área comum guarda programa (7 bytes por registrador, 672 bytes no máximo), matrizes (1 por elemento), pilha imaginária (5) e SOLVE/∫ (parte 2).
-- `f DIM (i)`: dd = parte inteira de X; abaixo de 1 vale 1; acima de 97 ou tirando registrador em uso = Error 10. `RCL DIM (i)` devolve dd.
+- `f DIM (i)`: dd = parte inteira de X; abaixo de 1 vale 1; acima de 97 = Error 10; não dá para converter registrador da área comum que esteja ocupado (Error 10). Registrador de dados ocupado pode ser convertido: o valor se perde e usá-lo dá Error 3 (p.216-217). `RCL DIM (i)` devolve dd.
 - `g MEM`: `dd uu pp-b` (inicial `19 78 00-0`).
 - Instruções de 2 bytes (p.218): LBL/GTO/GSB .n; SF/CF/F?; FIX/SCI/ENG; SOLVE; ∫; MATRIX n; x≷/DSE/ISG com 2-9, .n ou A-E; STO e RCL aritméticos; STO MATRIX; STO/RCL A-E ou (i) em modo USER; STO g (i) e RCL g (i). O resto é 1 byte.
 - Sem espaço: linha de programa = Error 4; as demais = Error 10.
@@ -81,5 +81,9 @@ Algoritmo do RAN# (o app usa o gerador próprio das científicas; os exemplos da
 ## 8. Collector's Edition × HP-15C original (p.269-270)
 O app segue a CE: 99 registradores e 672 bytes (a original tinha 67 e 448); `g MEM` inicial `19 78 00-0`; matrizes limitadas só pela memória (o texto da Seção 12 ainda fala em 64 elementos), com inversa, determinante e ÷ até 8×8.
 
-## 9. Fora desta parte
-SOLVE e integração (Seções 13 e 14, Apêndices D e E): parte 2 (03/12). Até lá as duas teclas só avisam "Em breve" e não gravam linha.
+## 9. SOLVE e integração (Seções 13 e 14, p.180-204; Apêndices D e E)
+- `f SOLVE rótulo`: estimativas em Y e X; a sub-rotina recebe x em X, Y, Z e T. Saída: X = raiz, Y = estimativa anterior, Z = f(raiz), T = o Y da última execução (p.226). Estimativas iguais: a segunda difere em 1 no 7º algarismo, ou vale 1e-7 se for zero (p.192).
+- Raiz: f = 0, ou duas estimativas vizinhas no 10º algarismo com sinais opostos (p.220). Por isso descontinuidade e polo que trocam de sinal aparecem como raiz, com f(x) em Z para a pessoa julgar (p.226-227). Sem raiz: Error 8 no teclado; em programa, pula a linha seguinte.
+- `f ∫ rótulo`: limite inferior em Y, superior em X. Saída: X = integral, Y = incerteza, Z = superior, T = inferior. A precisão vem do formato do visor; os extremos não são avaliados (p.196-202).
+- Recursão = Error 7; SOLVE dentro de ∫ e ∫ dentro de SOLVE valem. 5 registradores livres para SOLVE e 23 com ∫, ocupados enquanto a conta roda (Error 10). Em programa a instrução e a sub-rotina usam um retorno cada (p.192, p.203).
+- **A confirmar / diferenças do aparelho** (o algoritmo da HP não é publicado): o app usa secante com bisseção e Romberg sobre o ponto médio. No exemplo da p.196 dá 2,4039 (exato 2,403939; o manual mostra 2,4040, dentro da incerteza) e as incertezas da p.201-202 conferem só em ordem de grandeza (até 15%). Integral que não converge termina com a incerteza do tamanho da variação (a máquina seguiria calculando). R/S na sub-rotina abandona a conta e guarda os retornos feitos nela. Uma tecla não interrompe a conta em andamento; há um limite de 2 milhões de passos, e o visor mostra "Interrompido".

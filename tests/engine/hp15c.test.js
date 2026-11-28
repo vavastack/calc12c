@@ -333,14 +333,6 @@ test('CHS com zero na tela não habilita a elevação (p.271)', () => {
   assert.equal(e.state.stack.z, 0);
 });
 
-test('SOLVE e ∫ avisam que vêm depois e não gravam linha', () => {
-  const e = E15();
-  run(e, '2 solve A');
-  assert.equal(disp(e), 'Em breve');
-  run(e, 'pr integ 1');
-  assert.equal(e.prog.length, 0);
-});
-
 test('o estado vai e volta; estado adulterado é recusado', () => {
   const e = E15();
   program(e, 'lbl A sq rtn');

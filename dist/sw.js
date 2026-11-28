@@ -1,5 +1,5 @@
 // Service worker: guarda os arquivos locais para o app abrir offline. Nenhum dado sai do aparelho.
-const CACHE = 'calc12c-v0.1.0-289feeef'; /*CACHE*/
+const CACHE = 'calc12c-v0.1.0-3cf3c6a0'; /*CACHE*/
 const FILES = [/*FILES*/ ['./', './calc12c-v0.1.0.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png']; /*FILES-END*/
 
 self.addEventListener('install', (e) =>

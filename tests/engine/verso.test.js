@@ -206,13 +206,19 @@ const ESPERADO_15C = {
   'mat-sistema|Valor de y': '8,2496',
   'mat-inversa|Determinante': '10,0000',
   'mat-inversa|Inversa: elemento 1,1': '0,6000',
+  // p.181-183 (raízes 5 e −2) e p.196 (∫ de cos(sen θ) de 0 a π = 2,4039…)
+  'solve-raiz|Gravar': '0,0000',
+  'solve-integral|Gravar': '0,0000',
+  'solve-raiz|Raiz positiva': '5,0000',
+  'solve-raiz|Raiz negativa': '-2,0000',
+  'solve-integral|De 0 a π': '2,4039',
 };
 
 for (const [profile, esperado] of [['11c', ESPERADO_11C], ['10c', ESPERADO_10C], ['15c', ESPERADO_15C]]) {
   const sections = () => VERSO_BY_PROFILE[profile].sections;
 
   test(`verso da ${profile.toUpperCase()}: todo exemplo dá o resultado esperado`, () => {
-    const grupos = profile === '15c' ? ['trig', 'stat', 'cplx', 'matriz', 'prog'] : ['trig', 'stat', 'prog'];
+    const grupos = profile === '15c' ? ['trig', 'stat', 'cplx', 'matriz', 'solve', 'prog'] : ['trig', 'stat', 'prog'];
     assert.deepEqual(sections().map((g) => g.id), grupos);
     const keyById = createEngine({ profile }).keyById;
     const vistos = [];
