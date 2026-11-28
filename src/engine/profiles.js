@@ -2,7 +2,7 @@
 // modos de cálculo, indicadores do visor e as linhas de ligação (colchetes) do teclado.
 // O motor (engine.js) consulta o perfil pelo id; a interface monta o teclado a partir dele.
 import { KEYS, KEY_BY_ID, KEYS_PLATINUM, KEY_BY_ID_PLATINUM, KEYS_16C, KEY_BY_ID_16C } from './keymap.js';
-import { KEYS_10C, KEY_BY_ID_10C, KEYS_11C, KEY_BY_ID_11C } from './keymapsci.js';
+import { KEYS_10C, KEY_BY_ID_10C, KEYS_11C, KEY_BY_ID_11C, KEYS_15C, KEY_BY_ID_15C } from './keymapsci.js';
 
 export const DEFAULT_PROFILE = '12c';
 
@@ -207,6 +207,49 @@ registerProfile({
     4: 'Linha ou rótulo inexistente (ou memória cheia)',
     5: 'Sub-rotinas aninhadas demais (máximo 4)',
     6: 'Flag inexistente (só 0 e 1)',
+  },
+});
+
+// HP-15C (engine15.js; ficha docs/referencia/hp15c.md): a base das científicas mais complexos e matrizes.
+// advanced = motor da 15C; maxReturns = sub-rotinas aninhadas; regCount = registradores de dados iniciais (R0-R19).
+registerProfile({
+  id: '15c',
+  name: 'Calc 15c',
+  label: 'Calc 15c',
+  title: ['15C', 'Calc RPN'],
+  model: '15C',
+  kind: 'sci',
+  advanced: true,
+  keys: KEYS_15C,
+  keyById: KEY_BY_ID_15C,
+  modes: ['rpn'],
+  indicators: ['USER', 'f', 'g', 'RAD', 'GRAD', 'C', 'PRGM'],
+  brackets: [{ label: 'CLEAR', r: 2, c0: 1, c1: 4, hr: 2, hc0: 1, hc1: 4 }],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
+  maxLines: 672,
+  maxReturns: 7,
+  regCount: 20,
+  lineDigits: 3,
+  entryDot: false,
+  editMode: 'insert',
+  labels: true,
+  tests: ['testLe', 'testEq0', 'test'],
+  regError: 3,
+  clearRegClearsStack: false,
+  rclSigma: true,
+  storeSciAs7: false,
+  runResetsPc: false,
+  prgmKeys: ['g', 'rs'],
+  messages: {
+    ...MESSAGES_SCI,
+    1: 'Operação que não vale para matriz',
+    3: 'Registrador ou elemento de matriz inexistente',
+    4: 'Linha ou rótulo inexistente (ou memória cheia)',
+    5: 'Sub-rotinas aninhadas demais (máximo 7)',
+    6: 'Flag inexistente (só 0 a 9)',
+    10: 'Memória insuficiente',
+    11: 'Matriz imprópria para a operação',
   },
 });
 

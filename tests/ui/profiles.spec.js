@@ -121,7 +121,7 @@ test('Configurações traz o seletor de modelo com a 12C selecionada', async () 
   await p.locator('.key[data-id="on"]').click();
   const sel = p.locator('.settings select[name="profile"]');
   assert.equal(await sel.inputValue(), '12c');
-  assert.deepEqual(await sel.locator('option').allTextContents(), ['Calc 12c Gold', 'Calc 12c Platinum', 'Calc 16c Dev', 'Calc 10c', 'Calc 11c', 'Black-Scholes (opções)']);
+  assert.deepEqual(await sel.locator('option').allTextContents(), ['Calc 12c Gold', 'Calc 12c Platinum', 'Calc 16c Dev', 'Calc 10c', 'Calc 11c', 'Calc 15c', 'Black-Scholes (opções)']);
   assert.equal(await p.locator('.brand .title .l1').innerText(), 'Gold');
   await app.close();
 });
@@ -633,9 +633,9 @@ test('11C: o estado sobrevive a recarregar e a 12C continua com o dela', async (
   await app.close();
 });
 
-test('11C e 10C: teclas e rótulos cabem em retrato e paisagem', async () => {
+test('11C, 10C e 15C: teclas e rótulos cabem em retrato e paisagem', async () => {
   for (const [width, height] of [[360, 740], [800, 360], [320, 640]]) {
-    for (const model of ['11c', '10c']) {
+    for (const model of ['11c', '10c', '15c']) {
       const app = await openApp(browser, server.url, { width, height });
       await cientifica(app.page, model);
       assert.deepEqual(await vazamentos(app.page), [], `${model} ${width}×${height}`);
@@ -708,6 +708,64 @@ test('arquivo de memórias da 11C aberto na 12C troca para a 11C', async () => {
   await p.waitForFunction(() => window.calc12c.engine.profile === '11c');
   assert.equal(await p.locator('.brand .title .l1').innerText(), '11C');
   assert.equal(await digits(p), '9,0000');
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('15C pela tela: título, cor própria, número complexo, indicador C e parte imaginária na gaveta', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  const plate = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--plate-b').trim());
+  await cientifica(p, '11c');
+  const placa11 = await plate();
+  await cientifica(p, '15c');
+  assert.notEqual(await plate(), placa11);
+  assert.equal(await p.locator('.brand .title .l1').innerText(), '15C');
+  assert.equal(await p.locator('button.key').count(), 39);
+  assert.deepEqual(await p.locator('.display [data-ind]').evaluateAll((els) => els.map((e) => e.dataset.ind)), ['USER', 'f', 'g', 'RAD', 'GRAD', 'C', 'PRGM']);
+  assert.equal(await on(p, 'C'), false);
+  await tap(p, '2 enter 3 f tan 4 enter 5 f tan plus');
+  assert.equal(await digits(p), '6,0000');
+  assert.equal(await on(p, 'C'), true);
+  await tap(p, 'f cos');
+  assert.equal(await digits(p), '8,0000');
+  await p.locator('.drawer-handle').click();
+  assert.equal(await p.locator('.drawer [data-im="x"] .v').innerText(), '8,0000');
+  assert.equal(await p.locator('.drawer [data-reg="I"] .k').innerText(), 'I');
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('15C pela tela: matriz no visor e na gaveta, estouro piscando e estado depois de recarregar', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  await cientifica(p, '15c');
+  await tap(p, '2 enter 3 f sin sqrt rcl chs sqrt');
+  assert.equal(await digits(p), 'A 2 3');
+  await p.locator('.drawer-handle').click();
+  assert.equal(await p.locator('.drawer [data-mat="A"] .v').innerText(), '2 × 3');
+  assert.equal(await p.locator('.drawer [data-im="x"]').count(), 0);
+  await p.locator('.drawer-handle').click();
+  await p.reload();
+  await p.waitForSelector('button.key');
+  assert.equal(await digits(p), 'A 2 3');
+  await tap(p, 'sin');
+  assert.equal(await digits(p), 'Error 1');
+  await tap(p, 'bsp eex 9 9 enter eex 9 9 times');
+  assert.equal(await p.locator('.digits.blink').count(), 1);
+  await tap(p, 'bsp');
+  assert.equal(await p.locator('.digits.blink').count(), 0);
+  assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+test('15C: o verso resolve o sistema com matrizes', async () => {
+  const app = await openApp(browser, server.url);
+  const p = app.page;
+  await cientifica(p, '15c');
+  await p.evaluate(() => { window.calc12c.fast = true; window.calc12c.verso.open(); });
+  await p.locator('.verso article', { hasText: 'Sistema de duas equações' }).locator('.variant', { hasText: 'Valor de x' }).locator('button.run').click();
+  await p.waitForFunction(() => window.calc12c.engine.state.display === '-11,2887');
   assert.deepEqual(app.errors, []);
   await app.close();
 });

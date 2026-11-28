@@ -27,7 +27,7 @@ export function renderDisplay(el, s) {
   ensureStructure(el, getProfile(s.profile ?? '12c').indicators);
   const lit = {
     RPN: s.mode === 'rpn', ALG: s.mode === 'alg', '( )': s.parens > 0,
-    f: s.shift === 'f', g: s.shift === 'g', BEGIN: s.begin, C: s.compound || s.carry === true, 'D.MY': s.dmy, PRGM: s.prgm, UNDO: s.undo === true, G: s.oor === true,
+    f: s.shift === 'f', g: s.shift === 'g', BEGIN: s.begin, C: s.compound || s.carry === true || s.complex === true, 'D.MY': s.dmy, PRGM: s.prgm, UNDO: s.undo === true, G: s.oor === true,
     USER: s.user === true, RAD: s.angle === 'rad', GRAD: s.angle === 'grd',
   };
   for (const span of el.querySelectorAll('[data-ind]')) {
@@ -35,6 +35,7 @@ export function renderDisplay(el, s) {
   }
   el.querySelector('.fmt-toggle').textContent = s.locale === 'br' ? 'BR' : 'US';
   el.querySelector('.digits').textContent = s.display;
+  el.querySelector('.digits').classList.toggle('blink', s.blink === true); // 15C: flag 9 (estouro)
   el.querySelector('.msg').textContent = s.error ? s.error.message : '';
   fit(el.querySelector('.digits'));
 }

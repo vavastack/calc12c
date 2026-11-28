@@ -61,5 +61,8 @@ Programação completa (gravação em PRGM, GSB/GTO/RTN, LBL 0-F, DSZ/ISZ, oito 
 ## 4e. V3.1 etapa 3 — ponto flutuante da 16C
 `f FLOAT n` / `f FLOAT .`: modo decimal de 10 dígitos com expoente (`float16.js`), aritmética, 1/x, √x, EEX, STO/RCL e testes em decimal, volta ao inteiro por HEX/DEC/OCT/BIN. 362 testes do motor e 133 de interface.
 
+## 4f. V3.4, parte 1 — HP-15C (28/11/2026)
+Perfil `15c` sobre o motor das científicas (`Engine15`): complexos com pilha imaginária, matrizes A-E com LU, memória de 99 registradores, programação ampliada e verso. 602 testes do motor e 152 de interface. SOLVE, integração e a revisão ficam para a parte 2.
+
 ## 5. Próximos passos
 V3.0 fechada. Ver `docs/HANDOFF.md`: V3.1 (HP-16C), V3.2 (Black-Scholes), V3.3 (10C e 11C), V3.4 (15C), V3.5 (manual próprio).

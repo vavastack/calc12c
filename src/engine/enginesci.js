@@ -13,7 +13,6 @@ import { parse, memInfo, isPrefix, programmable, validLine, validSize, emptyProg
 const VERSION = 1;
 const MAX_TAPE = 200;
 const MAX_BUF = 8;
-const MAX_RETURNS = 4; // sub-rotinas aninhadas (a 5ª dá Error 5)
 const MAX_RUN = 100000; // passos por execução: evita travar a tela num laço sem fim
 const MAX_PAUSES = 100; // idem para um laço que só pausa
 const LABELS = ['A', 'B', 'C', 'D', 'E']; // nas teclas de LABEL_ROW
@@ -81,7 +80,7 @@ const MATH = {
   estX: (e) => e._estimate((g, y) => (g.B === 0 ? (() => { throw new CalcError(2); })() : (y - g.A) / g.B)),
 };
 
-const OPS = {
+export const SCI_OPS = {
   ...MATH,
   ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => ['d' + d, (e) => e._entry((s) => s.digit(String(d)))])),
   dot: (e) => e._entry((s) => s.dot()),
@@ -119,7 +118,7 @@ const OPS = {
   rs: (e) => { if (e.running) e.halt = true; else e._run(); },
   sst: (e) => e._step(),
   bst: (e) => { e.pc = e.pc > 0 ? e.pc - 1 : e.prog.length; },
-  pse: (e) => { if (e.running) e._pause(formatDisplay(e.stack.x, e.fmt, e.locale)); },
+  pse: (e) => { if (e.running) e._pause(e._text(e.stack.x)); },
   pr: (e) => { e.prgm = true; },
   clearPrgm: (e) => { e.pc = 0; e.ret = []; }, // em RUN só volta à linha 000
   testLe: (e) => e._test(e.stack.x <= e.stack.y),
@@ -139,10 +138,10 @@ const OPS = {
 
 // Operações resolvidas na montagem da instrução (programsci.parse).
 const PARSED = new Set(['labelA', 'labelB', 'labelC', 'labelD', 'labelE', 'idx', 'ind']);
-export const supportsOp = (op) => op in OPS || PARSED.has(op);
+export const supportsOp = (op) => op in SCI_OPS || PARSED.has(op);
 
 // Rótulo da fita (o nome impresso na tecla) para as operações que calculam.
-const TAPE = new Set([...Object.keys(MATH), 'pi', 'ran', 'lstx', 'sto', 'rcl', 'swapIdx', 'swapInd']);
+const SCI_TAPE = new Set([...Object.keys(MATH), 'pi', 'ran', 'lstx', 'sto', 'rcl', 'swapIdx', 'swapInd']);
 
 export class EngineSci {
   constructor(opts = {}) {
@@ -178,13 +177,47 @@ export class EngineSci {
     return getProfile(this.profile).keyById;
   }
 
+  // ---------- pontos de extensão (a 15C troca estes) ----------
+  _ops() {
+    return SCI_OPS;
+  }
+
+  _taped(op) {
+    return SCI_TAPE.has(op);
+  }
+
+  _parse(keys) {
+    return parse(keys, getProfile(this.profile));
+  }
+
+  _programmable(ins) {
+    return programmable(ins);
+  }
+
+  _lineText(n, line) {
+    return lineText(n, line, getProfile(this.profile));
+  }
+
+  _text(v) {
+    return formatDisplay(v, this.fmt, this.locale);
+  }
+
+  // registradores de dados que existem agora
+  _regCount() {
+    return memInfo(this.prog.length, getProfile(this.profile)).regs;
+  }
+
+  _maxReturns() {
+    return getProfile(this.profile).maxReturns ?? 4; // a seguinte dá Error 5
+  }
+
   // ---------- estado ----------
   get state() {
     const p = getProfile(this.profile);
     const s = this.stack;
-    const text = (v) => formatDisplay(v, this.fmt, this.locale);
+    const text = (v) => this._text(v);
     const regs = this.regs.values();
-    const free = memInfo(this.prog.length, p).regs;
+    const free = this._regCount();
     const last = this.buf[this.buf.length - 1];
     return {
       display: this._display(),
@@ -202,7 +235,7 @@ export class EngineSci {
       prgm: this.prgm,
       pc: this.pc,
       shift: isPrefix(last) ? last : null,
-      pending: this.buf.length && !isPrefix(last) ? parse(this.buf, p).state : null,
+      pending: this.buf.length && !isPrefix(last) ? this._parse(this.buf).state : null,
       decimals: this.fmt.digits,
       fmt: { ...this.fmt },
       angle: this.angle,
@@ -218,9 +251,9 @@ export class EngineSci {
   _display() {
     if (this.error) return 'Error ' + this.error.code;
     if (this.temp !== null) return this.temp;
-    if (this.prgm) return lineText(this.pc, this.prog[this.pc - 1], getProfile(this.profile));
+    if (this.prgm) return this._lineText(this.pc, this.prog[this.pc - 1]);
     if (this.stack.entering) return formatEntry(this.stack.entryText(), this.locale, getProfile(this.profile).entryDot);
-    return formatDisplay(this.stack.x, this.fmt, this.locale);
+    return this._text(this.stack.x);
   }
 
   setLocale(locale) {
@@ -282,12 +315,11 @@ export class EngineSci {
   }
 
   _key(id) {
-    const p = getProfile(this.profile);
     this.buf = this._userKeys([...this.buf, id]);
-    let r = parse(this.buf, p);
+    let r = this._parse(this.buf);
     while (r.state === 'restart') {
       this.buf = this._userKeys(r.keys);
-      r = parse(this.buf, p);
+      r = this._parse(this.buf);
     }
     if (r.state === 'more') {
       if (this.buf.length > MAX_BUF) this.buf = this.buf.slice(-1);
@@ -309,20 +341,20 @@ export class EngineSci {
   }
 
   _execute(ins) {
-    const run = OPS[ins.op];
+    const run = this._ops()[ins.op];
     if (!run) return;
     // SST em sequência continua o número que as próprias linhas estão digitando
     if (!ENTRY_OPS.test(ins.op) && !(ins.op === 'sst' && this.stepEntry)) this._commit();
     const fromKeyboard = !this.running;
     if (fromKeyboard && ins.op !== 'sst') this.stepEntry = false;
     run(this, ins.arg);
-    if (fromKeyboard && (TAPE.has(ins.op) || ins.op === 'rs' || ins.op === 'gsb')) this._record(ins);
+    if (fromKeyboard && (this._taped(ins.op) || ins.op === 'rs' || ins.op === 'gsb')) this._record(ins);
   }
 
   // ---------- programação ----------
   // Modo PRGM: as funções não programáveis agem; o resto vira linha.
   _program(ins) {
-    if (programmable(ins)) {
+    if (this._programmable(ins)) {
       this._write(ins.line);
       return;
     }
@@ -431,7 +463,7 @@ export class EngineSci {
   _gsb(a) {
     if (this.running) {
       const to = this._target(a);
-      if (this.ret.length >= MAX_RETURNS) throw new CalcError(5);
+      if (this.ret.length >= this._maxReturns()) throw new CalcError(5);
       this.ret.push(this.pc);
       this.pc = to;
       return;
@@ -461,7 +493,7 @@ export class EngineSci {
     this.pc = n + 1;
     this.overflowed = false;
     try {
-      this._execute(parse(this.prog[n - 1], getProfile(this.profile)));
+      this._execute(this._parse(this.prog[n - 1]));
     } catch (e) {
       this.pc = n;
       throw e;
@@ -498,7 +530,7 @@ export class EngineSci {
       this.pc = 0;
       return;
     }
-    this._pause(lineText(n, this.prog[n - 1], getProfile(this.profile)));
+    this._pause(this._lineText(n, this.prog[n - 1]));
     this.running = true;
     this.halt = false;
     try {
@@ -549,7 +581,7 @@ export class EngineSci {
 
   _push(label) {
     this.tokens.push(label);
-    this.tape.push({ keys: this.tokens.join(' '), label, value: String(this.stack.x), text: formatDisplay(this.stack.x, this.fmt, this.locale) });
+    this.tape.push({ keys: this.tokens.join(' '), label, value: String(this.stack.x), text: this._text(this.stack.x) });
     if (this.tape.length > MAX_TAPE) this.tape.shift();
     this.tokens = [];
   }
@@ -765,7 +797,7 @@ export class EngineSci {
     if (!Array.isArray(o.prog) || !validSize(o.prog.length, p) || !o.prog.every((l) => validLine(l, p))) throw bad();
     const lineNo = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
     if (!lineNo(o.pc, o.prog.length)) throw bad();
-    if (!Array.isArray(o.ret) || o.ret.length > MAX_RETURNS || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();
+    if (!Array.isArray(o.ret) || o.ret.length > e._maxReturns() || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();
     o.regs.forEach((v, n) => e.regs.store(n, v));
     Object.assign(e, {
       idx: o.idx,

@@ -65,6 +65,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--key-te
   /* folga em volta para o brilho do número não ser cortado em retângulo */
   padding: 14px 18px; margin: -14px -18px; }
 .msg { min-height: 1.2em; font-size: 12px; text-align: right; }
+/* 15C: flag 9 (estouro) faz o visor piscar; com menos movimento, fica só um sublinhado */
+.digits.blink { animation: blink 1s steps(2, start) infinite; text-decoration: underline dotted; }
+@keyframes blink { to { visibility: hidden; } }
+[data-reduce="true"] .digits.blink { animation: none; }
+@media (prefers-reduced-motion: reduce) { .digits.blink { animation: none; } }
 
 /* ---- teclado ---- */
 .keys { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(8, 1fr); gap: 8px; min-height: 0; position: relative; z-index: 1; overflow: clip; }

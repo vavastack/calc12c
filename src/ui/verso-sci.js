@@ -1,4 +1,5 @@
-// Verso das científicas (10C e 11C): trigonometria e conversões, estatística e programação.
+// Verso das científicas (10C, 11C e 15C): trigonometria e conversões, estatística e programação; a 15C tem ainda
+// números complexos e matrizes.
 // Cada exemplo acerta o formato (e o modo de ângulo) antes, para não depender do que estava na calculadora.
 // As teclas são ids de keymapsci.js; números entram dígito a dígito, com "." para a vírgula decimal.
 
@@ -13,7 +14,7 @@ const lesson = (id, title, text, listing, record, runs) =>
 
 // m: as teclas que mudam de um modelo para o outro
 function groups(m) {
-  const fix = 'f 7 4';
+  const fix = m.fix ?? 'f 7 4';
   const deg = `${m.deg} ${fix}`;
   const pairs = `${m.clear} ${fix} 2 enter 1 sigma 4 enter 2 sigma 5 enter 3 sigma 4 enter 4 sigma 5 enter 5 sigma`;
   return [
@@ -55,6 +56,7 @@ function groups(m) {
         ]),
       ],
     },
+    ...(m.extra ? m.extra(fix) : []),
     { id: 'prog', tag: 'PRGM', title: 'Programação', note: m.progNote, items: m.lessons(fix) },
   ];
 }
@@ -96,5 +98,74 @@ export const VERSO_10C = groups({
       ['01- f x≤y', '02- x≷y'],
       `${fix} pr f rdown f divide xy pr`,
       [['3 e 8', '3 enter 8 rs'], ['9 e 4', '9 enter 4 rs']]),
+  ],
+});
+
+export const SIGMA_15C = [['n', 'R2'], ['Σx', 'R3'], ['Σx²', 'R4'], ['Σy', 'R5'], ['Σy²', 'R6'], ['Σxy', 'R7']];
+
+export const HINT_15C = 'Os exemplos usam a pilha RPN: digite o número e toque na função; use ENTER para separar dois números. Toque em Executar para ver as teclas sendo apertadas. Os exemplos desligam o modo complexo quando precisam e mudam o formato, as matrizes, os registradores e a memória de programa.';
+
+// Matriz 2 × 2 em A, com os elementos em ordem no modo USER (o último USER desliga o modo).
+const matrixA = (values) => `f chs 0 2 enter 2 f sin sqrt f chs 1 f rcl ${values.map((n) => `${n} sto sqrt`).join(' ')} f rcl`;
+
+function extras15(fix) {
+  const sum = `${fix} 2 enter 3 f tan 4 enter 5 f tan plus`;
+  const root = `${fix} g 4 8 5 chs sqrt`;
+  const phasors = `${fix} g 7 2 enter 65 f tan f 1 3 enter 40 f tan f 1 plus g 1`;
+  const system = `${fix} f chs 0 2 enter 2 f sin sqrt 2 enter 1 f sin exp f chs 1 f rcl 3.8 sto sqrt 7.2 sto sqrt 1.3 sto sqrt 0.9 chs sto sqrt 16.5 sto exp 22.1 chs sto exp f rcl f eex pow10 rcl chs exp rcl chs sqrt divide`;
+  const square = `${fix} ${matrixA(['4', '7', '2', '6'])} f eex exp rcl chs sqrt`;
+  return [
+    {
+      id: 'cplx', tag: 'C', title: 'Números complexos', note: 'f I junta as duas partes; f (i) mostra a imaginária; g CF 8 sai do modo complexo. Manual da HP-15C CE, p. 120 a 135.',
+      items: [
+        item('cplx-soma', 'Somar 2+3i e 4+5i', 'Digite a parte real, ENTER, a imaginária e f I. O visor mostra a parte real; f (i) mostra a imaginária.', [
+          v('Parte real', sum),
+          v('Parte imaginária', `${sum} f cos`),
+        ]),
+        item('cplx-raiz', 'Raiz de um número negativo', 'g SF 8 liga o modo complexo sem mexer na pilha; aí √−5 tem resposta.', [
+          v('Parte real', root),
+          v('Parte imaginária', `${root} f cos`),
+        ]),
+        item('cplx-fasor', 'Somar fasores', '2 ∠ 65° mais 3 ∠ 40°: converta cada um com f →R, some e volte com g →P.', [
+          v('Módulo', phasors),
+          v('Ângulo', `${phasors} f cos`),
+        ]),
+      ],
+    },
+    {
+      id: 'matriz', tag: '[A]', title: 'Matrizes', note: 'f DIM dimensiona (linhas, ENTER, colunas); f MATRIX 1 volta ao elemento 1,1; em USER, STO e RCL avançam sozinhos. Manual, p. 138 a 160.',
+      items: [
+        item('mat-sistema', 'Sistema de duas equações', '3,8x + 7,2y = 16,5 e 1,3x − 0,9y = −22,1. Coeficientes em A, constantes em B, resultado em C: RCL MATRIX B, RCL MATRIX A, ÷.', [
+          v('Resolver', system),
+          v('Valor de x', `${system} f chs 1 rcl pow10`),
+          v('Valor de y', `${system} f chs 1 f rcl rcl pow10 rcl pow10 f rcl`),
+        ]),
+        item('mat-inversa', 'Determinante e inversa', 'A = [4 7; 2 6]. f MATRIX 9 dá o determinante; 1/x grava a inversa na matriz resultado.', [
+          v('Determinante', `${square} f chs 9`),
+          v('Inversa: elemento 1,1', `${square} recip f chs 1 rcl exp`),
+        ]),
+      ],
+    },
+  ];
+}
+
+export const VERSO_15C = groups({
+  fix: 'g 5 8 f 7 4', deg: 'g 7', clear: 'f gsb', toRad: 'f 3', toDeg: 'g 3', toRadKey: 'f →RAD', toDegKey: 'g →DEG', toHms: 'f 2', fromHms: 'g 2',
+  toPolar: 'g 1', mean: 'g 0', sdev: 'g dot', linReg: 'f sigma', estY: 'f dot', estX: null,
+  trigNote: 'Manual da HP-15C CE, p. 24 a 31.',
+  progNote: 'g P/R entra e sai do modo PRGM. f LBL marca o começo; f + letra executa. Manual, p. 66 a 117.',
+  extra: extras15,
+  lessons: (fix) => [
+    lesson('prog-area', 'Área do círculo', 'Programa A: eleva o raio ao quadrado e multiplica por π. Digite o raio e aperte f A.',
+      ['001- f LBL A', '002- g x²', '003- g π', '004- ×', '005- g RTN'],
+      `${fix} g rs f rdown f sst f sqrt g sqrt g eex times g gsb g rs`, [['Raio 7,5', 'g 5 8 7.5 f sqrt']]),
+    lesson('prog-soma', 'Soma de 1 a n com DSE', 'Programa B: guarda n em I e soma enquanto DSE desconta 1; quando I chega a zero, pula o GTO e termina.',
+      ['001- f LBL B', '002- STO I', '003- 0', '004- f LBL 1', '005- RCL I', '006- +', '007- f DSE I', '008- GTO 1', '009- g RTN'],
+      `${fix} g rs f rdown f sst f exp sto tan 0 f sst 1 rcl tan plus f 5 tan gto 1 g gsb g rs`,
+      [['Soma até 5', 'g 5 8 5 f exp'], ['Soma até 100', 'g 5 8 100 f exp']]),
+    lesson('prog-maior', 'Maior de dois números', 'Programa C: se x≤y for verdade, troca X com Y; assim o maior fica em X. Teste falso pula a linha seguinte.',
+      ['001- f LBL C', '002- g x≤y', '003- x≷y', '004- g RTN'],
+      `${fix} g rs f rdown f sst f pow10 g divide xy g gsb g rs`,
+      [['3 e 8', 'g 5 8 3 enter 8 f pow10'], ['9 e 4', 'g 5 8 9 enter 4 f pow10']]),
   ],
 });

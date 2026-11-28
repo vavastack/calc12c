@@ -192,12 +192,28 @@ const COMUM = {
 };
 const ESPERADO_11C = { ...COMUM };
 const ESPERADO_10C = { ...COMUM, 'stat-reta|x para y = 5,8': '6,0000' };
+// 15C: os mesmos de cima, mais complexos (p.122, p.133, p.135) e matrizes (p.138-140; det [4 7; 2 6] = 10, inversa 0,6)
+const ESPERADO_15C = {
+  ...COMUM,
+  'cplx-soma|Parte real': '6,0000',
+  'cplx-soma|Parte imaginária': '8,0000',
+  'cplx-raiz|Parte real': '0,0000',
+  'cplx-raiz|Parte imaginária': '2,2361',
+  'cplx-fasor|Módulo': '4,8863',
+  'cplx-fasor|Ângulo': '49,9612',
+  'mat-sistema|Resolver': 'C 2 1',
+  'mat-sistema|Valor de x': '-11,2887',
+  'mat-sistema|Valor de y': '8,2496',
+  'mat-inversa|Determinante': '10,0000',
+  'mat-inversa|Inversa: elemento 1,1': '0,6000',
+};
 
-for (const [profile, esperado] of [['11c', ESPERADO_11C], ['10c', ESPERADO_10C]]) {
+for (const [profile, esperado] of [['11c', ESPERADO_11C], ['10c', ESPERADO_10C], ['15c', ESPERADO_15C]]) {
   const sections = () => VERSO_BY_PROFILE[profile].sections;
 
-  test(`verso da ${profile.toUpperCase()}: três grupos e todo exemplo dá o resultado esperado`, () => {
-    assert.deepEqual(sections().map((g) => g.id), ['trig', 'stat', 'prog']);
+  test(`verso da ${profile.toUpperCase()}: todo exemplo dá o resultado esperado`, () => {
+    const grupos = profile === '15c' ? ['trig', 'stat', 'cplx', 'matriz', 'prog'] : ['trig', 'stat', 'prog'];
+    assert.deepEqual(sections().map((g) => g.id), grupos);
     const keyById = createEngine({ profile }).keyById;
     const vistos = [];
     for (const g of sections()) {
@@ -216,7 +232,8 @@ for (const [profile, esperado] of [['11c', ESPERADO_11C], ['10c', ESPERADO_10C]]
 
   test(`verso da ${profile.toUpperCase()}: os exemplos não dependem do que estava na calculadora`, () => {
     const e = createEngine({ profile });
-    const sujar = profile === '11c' ? 'f 8 2 g 8 7 sto 1 8 enter 3 sigma' : 'f 8 2 f 5 7 sto 1 8 enter 3 sigma';
+    // formato, ângulo e estatística (na 15C, também o modo complexo ligado)
+    const sujar = { '11c': 'f 8 2 g 8 7 sto 1 8 enter 3 sigma', '10c': 'f 8 2 f 5 7 sto 1 8 enter 3 sigma', '15c': 'f 8 2 g 8 7 sto 1 8 enter 3 sigma g 4 8' }[profile];
     for (const g of sections()) {
       for (const it of g.items) {
         for (const v of it.variants) {
@@ -231,7 +248,7 @@ for (const [profile, esperado] of [['11c', ESPERADO_11C], ['10c', ESPERADO_10C]]
     for (const it of sections().find((g) => g.id === 'prog').items) {
       const e = createEngine({ profile });
       for (const id of expandKeys(it.variants[0].keys)) e.press(id);
-      const gravadas = profile === '11c' ? e.prog.length : e.prog.map((l) => l.join(' ')).findLastIndex((l) => l !== 'gto 0 0') + 1;
+      const gravadas = profile === '10c' ? e.prog.map((l) => l.join(' ')).findLastIndex((l) => l !== 'gto 0 0') + 1 : e.prog.length;
       assert.equal(gravadas, it.listing.length, it.id);
     }
   });

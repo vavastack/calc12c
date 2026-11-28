@@ -170,6 +170,19 @@
   --edge:#8a445088; --brand:#7a2836; --gold:#8a6200; --ind-on:#ffd5cb;
 }
 
+/* HP-15C: placa verde-oliva escura, f dourado e g azul (vale para o Retro e o vidro) */
+[data-model="15c"] {
+  --plate-a:#33371f; --plate-b:#737a48; --plate-c:#4b502e; --plate-edge:#1b1e0f; --plate-ink:#f5f5e8; --engrave-hi:rgba(250,255,220,.22); --engrave-lo:rgba(0,0,0,.6);
+  --badge-a:#d5d99a; --badge-b:#868c46; --badge-c:#b2b76e; --badge-d:#5c6127; --badge-ink:#e8ebbd; --badge-frame:#0b0b0c;
+  --edge:#727a40; --brand:#cdd486; --gold:#efb73e; --blue:#6cc3ec; --ind-on:#d9e08c;
+  --keyf-bg: linear-gradient(#f6c456, #c98d14); --keyf-border:#eebd55; --keyf-text:#1c1302; --keyf-shadow: 0 2px 0 #4d3606, inset 0 1px 0 #ffffff55; --flash-f:#ffd37ae6;
+  --keyg-bg: linear-gradient(#6cc3ec, #2b83ae); --keyg-border:#8ad2f4; --keyg-text:#04202c; --keyg-shadow: 0 2px 0 #0b3347, inset 0 1px 0 #ffffff59; --flash-g:#a5dcf6e6;
+  --display-border:#5b6131;
+}
+[data-model="15c"][data-theme="moderno-claro"] {
+  --edge:#727a4088; --brand:#4c5219; --gold:#8a5c00; --blue:#14648f; --ind-on:#e6eca8;
+}
+
 /* Reduzir efeitos: vidro sólido, sem reflexo (liga sozinho em aparelhos simples) */
 [data-reduce="true"] {
   --glass: none;
@@ -246,6 +259,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--key-te
   /* folga em volta para o brilho do número não ser cortado em retângulo */
   padding: 14px 18px; margin: -14px -18px; }
 .msg { min-height: 1.2em; font-size: 12px; text-align: right; }
+/* 15C: flag 9 (estouro) faz o visor piscar; com menos movimento, fica só um sublinhado */
+.digits.blink { animation: blink 1s steps(2, start) infinite; text-decoration: underline dotted; }
+@keyframes blink { to { visibility: hidden; } }
+[data-reduce="true"] .digits.blink { animation: none; }
+@media (prefers-reduced-motion: reduce) { .digits.blink { animation: none; } }
 
 /* ---- teclado ---- */
 .keys { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(8, 1fr); gap: 8px; min-height: 0; position: relative; z-index: 1; overflow: clip; }
@@ -712,6 +730,28 @@ const KEYS_11C = [
 ];
 const KEY_BY_ID_11C = byId(KEYS_11C);
 
+// HP-15C: a mesma disposição da 11C, com SOLVE, ∫, matrizes e complexos (docs/referencia/hp15c.md, §1).
+const LAYERS_15C = {
+  sin: [['DIM', 'dim'], ['SIN⁻¹', 'asin']],
+  cos: [['(i)', 'showIm'], ['COS⁻¹', 'acos']],
+  tan: [['I', 'cplx'], ['TAN⁻¹', 'atan']],
+  chs: [['MATRIX', 'matrix'], ['ABS', 'abs']],
+  divide: [['SOLVE', 'solve'], ['x≤y', 'testLe']],
+  eex: [['RESULT', 'result'], ['π', 'pi']],
+  1: [['→R', 'toRect'], ['→P', 'toPolar']],
+  4: [['x≷', 'xch'], ['SF', 'sf']],
+  times: [['∫', 'integ'], ['x=0', 'testEq0']],
+  minus: [['Re≷Im', 'swapIm'], ['TEST', 'test']],
+  plus: [['Py,x', 'perm'], ['Cy,x', 'comb']],
+};
+const KEYS_15C = KEYS_11C.map((key) => {
+  const change = LAYERS_15C[key.id];
+  if (!change) return key;
+  const [f, g] = change;
+  return { ...key, f: f[0], g: g[0], ops: { none: key.ops.none, f: f[1], g: g[1] } };
+});
+const KEY_BY_ID_15C = byId(KEYS_15C);
+
 // HP-10C: só a tecla f (dourada, impressa acima); não há g, rótulos, sub-rotinas nem registrador I.
 const KEYS_10C = [
   k('sqrt', '√x', 0, 0, ['x²', 'sq'], null),
@@ -763,7 +803,7 @@ const KEYS_10C = [
 ];
 const KEY_BY_ID_10C = byId(KEYS_10C);
 
-return { KEYS_11C, KEY_BY_ID_11C, KEYS_10C, KEY_BY_ID_10C };
+return { KEYS_11C, KEY_BY_ID_11C, KEYS_15C, KEY_BY_ID_15C, KEYS_10C, KEY_BY_ID_10C };
 })();
 
 const __m_profiles = (() => {
@@ -771,7 +811,7 @@ const __m_profiles = (() => {
 // modos de cálculo, indicadores do visor e as linhas de ligação (colchetes) do teclado.
 // O motor (engine.js) consulta o perfil pelo id; a interface monta o teclado a partir dele.
 const { KEYS, KEY_BY_ID, KEYS_PLATINUM, KEY_BY_ID_PLATINUM, KEYS_16C, KEY_BY_ID_16C } = __m_keymap;
-const { KEYS_10C, KEY_BY_ID_10C, KEYS_11C, KEY_BY_ID_11C } = __m_keymapsci;
+const { KEYS_10C, KEY_BY_ID_10C, KEYS_11C, KEY_BY_ID_11C, KEYS_15C, KEY_BY_ID_15C } = __m_keymapsci;
 
 const DEFAULT_PROFILE = '12c';
 
@@ -976,6 +1016,49 @@ registerProfile({
     4: 'Linha ou rótulo inexistente (ou memória cheia)',
     5: 'Sub-rotinas aninhadas demais (máximo 4)',
     6: 'Flag inexistente (só 0 e 1)',
+  },
+});
+
+// HP-15C (engine15.js; ficha docs/referencia/hp15c.md): a base das científicas mais complexos e matrizes.
+// advanced = motor da 15C; maxReturns = sub-rotinas aninhadas; regCount = registradores de dados iniciais (R0-R19).
+registerProfile({
+  id: '15c',
+  name: 'Calc 15c',
+  label: 'Calc 15c',
+  title: ['15C', 'Calc RPN'],
+  model: '15C',
+  kind: 'sci',
+  advanced: true,
+  keys: KEYS_15C,
+  keyById: KEY_BY_ID_15C,
+  modes: ['rpn'],
+  indicators: ['USER', 'f', 'g', 'RAD', 'GRAD', 'C', 'PRGM'],
+  brackets: [{ label: 'CLEAR', r: 2, c0: 1, c1: 4, hr: 2, hc0: 1, hc1: 4 }],
+  themes: ['retro', 'moderno'],
+  defaultTheme: 'retro',
+  maxLines: 672,
+  maxReturns: 7,
+  regCount: 20,
+  lineDigits: 3,
+  entryDot: false,
+  editMode: 'insert',
+  labels: true,
+  tests: ['testLe', 'testEq0', 'test'],
+  regError: 3,
+  clearRegClearsStack: false,
+  rclSigma: true,
+  storeSciAs7: false,
+  runResetsPc: false,
+  prgmKeys: ['g', 'rs'],
+  messages: {
+    ...MESSAGES_SCI,
+    1: 'Operação que não vale para matriz',
+    3: 'Registrador ou elemento de matriz inexistente',
+    4: 'Linha ou rótulo inexistente (ou memória cheia)',
+    5: 'Sub-rotinas aninhadas demais (máximo 7)',
+    6: 'Flag inexistente (só 0 a 9)',
+    10: 'Memória insuficiente',
+    11: 'Matriz imprópria para a operação',
   },
 });
 
@@ -5314,7 +5397,6 @@ const { parse, memInfo, isPrefix, programmable, validLine, validSize, emptyProgr
 const VERSION = 1;
 const MAX_TAPE = 200;
 const MAX_BUF = 8;
-const MAX_RETURNS = 4; // sub-rotinas aninhadas (a 5ª dá Error 5)
 const MAX_RUN = 100000; // passos por execução: evita travar a tela num laço sem fim
 const MAX_PAUSES = 100; // idem para um laço que só pausa
 const LABELS = ['A', 'B', 'C', 'D', 'E']; // nas teclas de LABEL_ROW
@@ -5382,7 +5464,7 @@ const MATH = {
   estX: (e) => e._estimate((g, y) => (g.B === 0 ? (() => { throw new CalcError(2); })() : (y - g.A) / g.B)),
 };
 
-const OPS = {
+const SCI_OPS = {
   ...MATH,
   ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => ['d' + d, (e) => e._entry((s) => s.digit(String(d)))])),
   dot: (e) => e._entry((s) => s.dot()),
@@ -5420,7 +5502,7 @@ const OPS = {
   rs: (e) => { if (e.running) e.halt = true; else e._run(); },
   sst: (e) => e._step(),
   bst: (e) => { e.pc = e.pc > 0 ? e.pc - 1 : e.prog.length; },
-  pse: (e) => { if (e.running) e._pause(formatDisplay(e.stack.x, e.fmt, e.locale)); },
+  pse: (e) => { if (e.running) e._pause(e._text(e.stack.x)); },
   pr: (e) => { e.prgm = true; },
   clearPrgm: (e) => { e.pc = 0; e.ret = []; }, // em RUN só volta à linha 000
   testLe: (e) => e._test(e.stack.x <= e.stack.y),
@@ -5440,10 +5522,10 @@ const OPS = {
 
 // Operações resolvidas na montagem da instrução (programsci.parse).
 const PARSED = new Set(['labelA', 'labelB', 'labelC', 'labelD', 'labelE', 'idx', 'ind']);
-const supportsOp = (op) => op in OPS || PARSED.has(op);
+const supportsOp = (op) => op in SCI_OPS || PARSED.has(op);
 
 // Rótulo da fita (o nome impresso na tecla) para as operações que calculam.
-const TAPE = new Set([...Object.keys(MATH), 'pi', 'ran', 'lstx', 'sto', 'rcl', 'swapIdx', 'swapInd']);
+const SCI_TAPE = new Set([...Object.keys(MATH), 'pi', 'ran', 'lstx', 'sto', 'rcl', 'swapIdx', 'swapInd']);
 
 class EngineSci {
   constructor(opts = {}) {
@@ -5479,13 +5561,47 @@ class EngineSci {
     return getProfile(this.profile).keyById;
   }
 
+  // ---------- pontos de extensão (a 15C troca estes) ----------
+  _ops() {
+    return SCI_OPS;
+  }
+
+  _taped(op) {
+    return SCI_TAPE.has(op);
+  }
+
+  _parse(keys) {
+    return parse(keys, getProfile(this.profile));
+  }
+
+  _programmable(ins) {
+    return programmable(ins);
+  }
+
+  _lineText(n, line) {
+    return lineText(n, line, getProfile(this.profile));
+  }
+
+  _text(v) {
+    return formatDisplay(v, this.fmt, this.locale);
+  }
+
+  // registradores de dados que existem agora
+  _regCount() {
+    return memInfo(this.prog.length, getProfile(this.profile)).regs;
+  }
+
+  _maxReturns() {
+    return getProfile(this.profile).maxReturns ?? 4; // a seguinte dá Error 5
+  }
+
   // ---------- estado ----------
   get state() {
     const p = getProfile(this.profile);
     const s = this.stack;
-    const text = (v) => formatDisplay(v, this.fmt, this.locale);
+    const text = (v) => this._text(v);
     const regs = this.regs.values();
-    const free = memInfo(this.prog.length, p).regs;
+    const free = this._regCount();
     const last = this.buf[this.buf.length - 1];
     return {
       display: this._display(),
@@ -5503,7 +5619,7 @@ class EngineSci {
       prgm: this.prgm,
       pc: this.pc,
       shift: isPrefix(last) ? last : null,
-      pending: this.buf.length && !isPrefix(last) ? parse(this.buf, p).state : null,
+      pending: this.buf.length && !isPrefix(last) ? this._parse(this.buf).state : null,
       decimals: this.fmt.digits,
       fmt: { ...this.fmt },
       angle: this.angle,
@@ -5519,9 +5635,9 @@ class EngineSci {
   _display() {
     if (this.error) return 'Error ' + this.error.code;
     if (this.temp !== null) return this.temp;
-    if (this.prgm) return lineText(this.pc, this.prog[this.pc - 1], getProfile(this.profile));
+    if (this.prgm) return this._lineText(this.pc, this.prog[this.pc - 1]);
     if (this.stack.entering) return formatEntry(this.stack.entryText(), this.locale, getProfile(this.profile).entryDot);
-    return formatDisplay(this.stack.x, this.fmt, this.locale);
+    return this._text(this.stack.x);
   }
 
   setLocale(locale) {
@@ -5583,12 +5699,11 @@ class EngineSci {
   }
 
   _key(id) {
-    const p = getProfile(this.profile);
     this.buf = this._userKeys([...this.buf, id]);
-    let r = parse(this.buf, p);
+    let r = this._parse(this.buf);
     while (r.state === 'restart') {
       this.buf = this._userKeys(r.keys);
-      r = parse(this.buf, p);
+      r = this._parse(this.buf);
     }
     if (r.state === 'more') {
       if (this.buf.length > MAX_BUF) this.buf = this.buf.slice(-1);
@@ -5610,20 +5725,20 @@ class EngineSci {
   }
 
   _execute(ins) {
-    const run = OPS[ins.op];
+    const run = this._ops()[ins.op];
     if (!run) return;
     // SST em sequência continua o número que as próprias linhas estão digitando
     if (!ENTRY_OPS.test(ins.op) && !(ins.op === 'sst' && this.stepEntry)) this._commit();
     const fromKeyboard = !this.running;
     if (fromKeyboard && ins.op !== 'sst') this.stepEntry = false;
     run(this, ins.arg);
-    if (fromKeyboard && (TAPE.has(ins.op) || ins.op === 'rs' || ins.op === 'gsb')) this._record(ins);
+    if (fromKeyboard && (this._taped(ins.op) || ins.op === 'rs' || ins.op === 'gsb')) this._record(ins);
   }
 
   // ---------- programação ----------
   // Modo PRGM: as funções não programáveis agem; o resto vira linha.
   _program(ins) {
-    if (programmable(ins)) {
+    if (this._programmable(ins)) {
       this._write(ins.line);
       return;
     }
@@ -5732,7 +5847,7 @@ class EngineSci {
   _gsb(a) {
     if (this.running) {
       const to = this._target(a);
-      if (this.ret.length >= MAX_RETURNS) throw new CalcError(5);
+      if (this.ret.length >= this._maxReturns()) throw new CalcError(5);
       this.ret.push(this.pc);
       this.pc = to;
       return;
@@ -5762,7 +5877,7 @@ class EngineSci {
     this.pc = n + 1;
     this.overflowed = false;
     try {
-      this._execute(parse(this.prog[n - 1], getProfile(this.profile)));
+      this._execute(this._parse(this.prog[n - 1]));
     } catch (e) {
       this.pc = n;
       throw e;
@@ -5799,7 +5914,7 @@ class EngineSci {
       this.pc = 0;
       return;
     }
-    this._pause(lineText(n, this.prog[n - 1], getProfile(this.profile)));
+    this._pause(this._lineText(n, this.prog[n - 1]));
     this.running = true;
     this.halt = false;
     try {
@@ -5850,7 +5965,7 @@ class EngineSci {
 
   _push(label) {
     this.tokens.push(label);
-    this.tape.push({ keys: this.tokens.join(' '), label, value: String(this.stack.x), text: formatDisplay(this.stack.x, this.fmt, this.locale) });
+    this.tape.push({ keys: this.tokens.join(' '), label, value: String(this.stack.x), text: this._text(this.stack.x) });
     if (this.tape.length > MAX_TAPE) this.tape.shift();
     this.tokens = [];
   }
@@ -6066,7 +6181,7 @@ class EngineSci {
     if (!Array.isArray(o.prog) || !validSize(o.prog.length, p) || !o.prog.every((l) => validLine(l, p))) throw bad();
     const lineNo = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
     if (!lineNo(o.pc, o.prog.length)) throw bad();
-    if (!Array.isArray(o.ret) || o.ret.length > MAX_RETURNS || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();
+    if (!Array.isArray(o.ret) || o.ret.length > e._maxReturns() || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();
     o.regs.forEach((v, n) => e.regs.store(n, v));
     Object.assign(e, {
       idx: o.idx,
@@ -6088,7 +6203,1522 @@ class EngineSci {
   }
 }
 
-return { supportsOp, EngineSci };
+return { SCI_OPS, supportsOp, EngineSci };
+})();
+
+const __m_stack15 = (() => {
+// Pilha da HP-15C: a pilha RPN com a pilha imaginária em paralelo (modo complexo). Ficha: hp15c.md, §4.
+// A pilha real se comporta igual dentro e fora do modo complexo (p.124).
+const { Stack } = __m_stack;
+
+const zeros = () => ({ x: 0, y: 0, z: 0, t: 0, lastX: 0 });
+
+class Stack15 extends Stack {
+  constructor() {
+    super();
+    this.im = null; // null = fora do modo complexo
+    this.keepIm = false; // depois de ← ou CLx o próximo número mantém a parte imaginária
+  }
+
+  _lift() {
+    super._lift();
+    if (this.im) {
+      this.im.t = this.im.z;
+      this.im.z = this.im.y;
+      this.im.y = this.im.x;
+    }
+  }
+
+  // Número novo (digitado ou chamado): a parte imaginária de X zera, salvo logo após ← ou CLx.
+  _newNumber(lifted) {
+    if (this.im && (lifted || !this.keepIm)) this.im.x = 0;
+    this.keepIm = false;
+  }
+
+  _startEntry(initial) {
+    const lifted = this.liftEnabled;
+    super._startEntry(initial);
+    this._newNumber(lifted);
+  }
+
+  recall(v) {
+    this.commit();
+    const lifted = this.liftEnabled;
+    super.recall(v);
+    this._newNumber(lifted);
+  }
+
+  enter() {
+    super.enter(); // sobe a pilha sem passar por _lift
+    if (this.im) {
+      this.im.t = this.im.z;
+      this.im.z = this.im.y;
+      this.im.y = this.im.x;
+    }
+    this.keepIm = false;
+  }
+
+  swap() {
+    super.swap();
+    if (this.im) [this.im.x, this.im.y] = [this.im.y, this.im.x];
+  }
+
+  rollDown() {
+    super.rollDown();
+    const m = this.im;
+    if (m) [m.x, m.y, m.z, m.t] = [m.y, m.z, m.t, m.x];
+  }
+
+  rollUp() {
+    super.rollUp();
+    const m = this.im;
+    if (m) [m.x, m.y, m.z, m.t] = [m.t, m.x, m.y, m.z];
+  }
+
+  clx() {
+    super.clx();
+    this.keepIm = true;
+  }
+
+  clearAll() {
+    super.clearAll();
+    if (this.im) this.im = zeros();
+    this.keepIm = false;
+  }
+
+  complexOn() {
+    if (!this.im) this.im = zeros();
+  }
+
+  complexOff() {
+    this.im = null;
+    this.keepIm = false;
+  }
+
+  // Desce a pilha imaginária junto com a real (operações complexas de dois números).
+  dropIm() {
+    if (!this.im) return;
+    this.im.y = this.im.z;
+    this.im.z = this.im.t;
+  }
+
+  toJSON() {
+    return { ...super.toJSON(), im: this.im ? { ...this.im } : null, keepIm: this.keepIm };
+  }
+
+  static fromJSON(o) {
+    const s = Object.assign(new Stack15(), Stack.fromJSON(o));
+    const num = (v) => typeof v === 'number' && Number.isFinite(v);
+    if (o.im !== null && !(o.im && Object.keys(zeros()).every((k) => num(o.im[k])))) throw new Error('pilha inválida');
+    if (typeof o.keepIm !== 'boolean') throw new Error('pilha inválida');
+    s.im = o.im ? { x: o.im.x, y: o.im.y, z: o.im.z, t: o.im.t, lastX: o.im.lastX } : null;
+    s.keepIm = o.keepIm;
+    return s;
+  }
+}
+
+return { Stack15 };
+})();
+
+const __m_program15 = (() => {
+// Instruções da HP-15C: montagem das teclas (teclado e programa usam o mesmo caminho), linhas, bytes e memória.
+// Uma instrução é a lista de teclas que a formam, sem o f desnecessário (ex.: ['sto','plus','sqrt'] = STO + A).
+// A linha gravada em modo USER que acessa matriz começa com 'u' (p.176). Ficha: docs/referencia/hp15c.md.
+const { keyCode, isPrefix } = __m_programsci;
+
+// Depois de outro prefixo, as teclas de cima valem A-E, TAN vale I e COS vale (i).
+const LETTERS = { sqrt: 'A', exp: 'B', pow10: 'C', yx: 'D', recip: 'E' };
+const REG_FN = { plus: 'add', minus: 'sub', times: 'mul', divide: 'div' };
+const HYP_KEYS = ['sin', 'cos', 'tan'];
+const isDigit = (id) => /^[0-9]$/.test(id);
+const COMMON = 97; // área comum = 97 − dd registradores
+const COMPLEX_REGISTERS = 5; // pilha imaginária
+
+// Cada leitor recebe as teclas depois da operação: undefined = faltam teclas; null = a última não serve.
+function digitOr(rest, extra = {}) {
+  const key = rest[0];
+  if (key === undefined) return undefined;
+  if (isDigit(key)) return { n: Number(key) };
+  return extra[key] ?? null;
+}
+
+const letter = (key, build) => (key === undefined ? undefined : LETTERS[key] ? build(LETTERS[key]) : null);
+
+// Registrador (0-9, .0-.9), I, (i) ou elemento de matriz.
+function targetArg(rest) {
+  const key = rest[0];
+  if (key === undefined) return undefined;
+  if (isDigit(key)) return { target: Number(key) };
+  if (key === 'dot') return rest[1] === undefined ? undefined : isDigit(rest[1]) ? { target: 10 + Number(rest[1]) } : null;
+  if (key === 'tan') return { target: 'I' };
+  if (key === 'cos') return { target: 'ind' };
+  return letter(key, (m) => ({ target: 'mat', m }));
+}
+
+function storageArg(op, rest) {
+  const key = rest[0];
+  if (key === undefined) return undefined;
+  const fn = REG_FN[key] ?? null;
+  if (fn) {
+    const t = targetArg(rest.slice(1));
+    return t && { fn, ...t };
+  }
+  if (key === 'g') { // elemento indicado pela pilha
+    const next = rest[1];
+    if (next === 'cos') return { target: 'elem', m: 'ind' };
+    return letter(next, (m) => ({ target: 'elem', m }));
+  }
+  if (key === 'enter') return { target: 'ran' };
+  if (key === 'eex') return { target: 'result' };
+  if (key === 'chs') return letter(rest[1], (m) => ({ target: 'matrix', m }));
+  if (op === 'rcl' && key === 'sigma') return { target: 'sigma' };
+  if (op === 'rcl' && key === 'sin') { // RCL DIM
+    const next = rest[1];
+    if (next === 'tan') return { target: 'dim', m: 'I' };
+    if (next === 'cos') return { target: 'dim', m: 'ind' };
+    return letter(next, (m) => ({ target: 'dim', m }));
+  }
+  const t = targetArg(rest);
+  return t && { fn: null, ...t };
+}
+
+function labelArg(rest, indirect) {
+  const key = rest[0];
+  if (key === undefined) return undefined;
+  if (isDigit(key)) return { label: key };
+  if (key === 'dot') return rest[1] === undefined ? undefined : isDigit(rest[1]) ? { label: '.' + rest[1] } : null;
+  if (indirect && key === 'tan') return { indirect: true };
+  return letter(key, (label) => ({ label }));
+}
+
+function gtoArg(rest) {
+  if (rest[0] !== 'chs') return labelArg(rest, true);
+  const digits = rest.slice(1);
+  if (!digits.every(isDigit)) return null;
+  return digits.length < 3 ? undefined : { goto: Number(digits.join('')) };
+}
+
+const flagArg = (rest) => digitOr(rest, { tan: { n: 'I' } });
+const hypArg = (rest) => (rest[0] === undefined ? undefined : HYP_KEYS.includes(rest[0]) ? { fn: rest[0] } : null);
+
+const READERS = {
+  sto: (rest) => storageArg('sto', rest),
+  rcl: (rest) => storageArg('rcl', rest),
+  gto: gtoArg,
+  gsb: (rest) => labelArg(rest, true),
+  lbl: (rest) => labelArg(rest, false),
+  solve: (rest) => labelArg(rest, false),
+  integ: (rest) => labelArg(rest, false),
+  fix: flagArg, sci: flagArg, eng: flagArg, sf: flagArg, cf: flagArg, ftest: flagArg,
+  test: (rest) => digitOr(rest),
+  matrix: (rest) => digitOr(rest),
+  hyp: hypArg,
+  ahyp: hypArg,
+  xch: targetArg,
+  dse: targetArg,
+  isg: targetArg,
+  result: (rest) => letter(rest[0], (m) => ({ m })),
+  dim: (rest) => {
+    if (rest[0] === 'tan') return { m: 'I' };
+    if (rest[0] === 'cos') return { m: 'ind' };
+    return letter(rest[0], (m) => ({ m }));
+  },
+};
+
+const matrixAccess = (op, arg) => (op === 'sto' || op === 'rcl') && !arg.fn && (arg.target === 'mat' || arg.target === 'ind');
+
+// Mesmo contrato do parse das outras científicas:
+//   { state: 'more', shift } | { state: 'done', op, arg, line } | { state: 'restart', keys } | { state: 'cancel' }
+function parse15(keys, p) {
+  if (keys[0] === 'u') {
+    const r = parse15(keys.slice(1), p);
+    if (r.state !== 'done' || !matrixAccess(r.op, r.arg ?? {})) return { state: 'cancel' };
+    return { ...r, arg: { ...r.arg, user: true }, line: ['u', ...r.line] };
+  }
+  const key = (id) => p.keyById.get(id);
+  const n = keys.length;
+  if (n >= 2 && keys[n - 2] === 'f' && key(keys[n - 1])?.ops.f === 'clearPrefix') {
+    return { state: 'done', op: 'clearPrefix', arg: null, line: ['f', keys[n - 1]] };
+  }
+  let i = 0;
+  let shift = null;
+  while (i < n && isPrefix(keys[i])) shift = keys[i++];
+  if (i >= n) return { state: 'more', shift };
+  const head = keys[i++];
+  const op = key(head)?.ops[shift ?? 'none'];
+  if (op === undefined) return { state: 'cancel' };
+  if (/^label[A-E]$/.test(op)) return { state: 'done', op: 'gsb', arg: { label: op.at(-1) }, line: ['gsb', head] };
+  const start = shift ? [shift, head] : [head];
+  const read = READERS[op];
+  if (!read) return { state: 'done', op, arg: null, line: start };
+
+  const rest = [];
+  for (; i < n; i++) {
+    if (keys[i] === 'f') continue; // prefixo desnecessário
+    // g só entra na sequência logo depois de STO ou RCL (elemento indicado pela pilha)
+    if (keys[i] === 'g' && !((op === 'sto' || op === 'rcl') && rest.length === 0)) return { state: 'restart', keys: keys.slice(i) };
+    rest.push(keys[i]);
+    const arg = read(rest);
+    if (arg) return { state: 'done', op, arg, line: [...start, ...rest] };
+    if (arg === null) return { state: 'restart', keys: keys.slice(keys[i - 1] === 'f' ? i - 1 : i) };
+  }
+  return { state: 'more', shift: isPrefix(keys[n - 1]) ? keys[n - 1] : null };
+}
+
+// Funções que não viram linha de programa (p.80). SOLVE e ∫ entram na parte 2.
+const NOT_PROGRAMMABLE = new Set(['pr', 'sst', 'bst', 'bsp', 'clearPrgm', 'clearPrefix', 'mem', 'user', 'showIm', 'solve', 'integ']);
+const programmable15 = (ins) => !NOT_PROGRAMMABLE.has(ins.op) && ins.arg?.goto === undefined;
+
+// A linha como deve ser gravada: no modo USER o acesso a matriz ganha o 'u'.
+function storedLine(ins, user) {
+  return user && ins.line[0] !== 'u' && matrixAccess(ins.op, ins.arg ?? {}) ? ['u', ...ins.line] : ins.line;
+}
+
+function validLine15(line, p) {
+  if (!Array.isArray(line) || line.length === 0 || !line.every((k) => typeof k === 'string' && k !== 'on' && (k === 'u' || p.keyById.has(k)))) return false;
+  const r = parse15(line, p);
+  return r.state === 'done' && programmable15(r) && r.line.join(' ') === line.join(' ');
+}
+
+// "001-42,21,11", "005- 43 32", "006-44,40,.1"; a linha gravada em USER mostra "u" no lugar do traço.
+function lineText15(n, line, p) {
+  const user = line?.[0] === 'u';
+  const tag = String(n).padStart(p.lineDigits, '0') + (user ? 'u' : '-');
+  if (!line) return tag;
+  const keys = user ? line.slice(1) : line;
+  const codes = [];
+  for (let i = 0; i < keys.length; i++) {
+    // ".1" é um código só
+    if (keys[i] === 'dot' && i > 0 && /^[0-9]$/.test(keys[i + 1] ?? '')) codes.push('.' + keys[++i]);
+    else codes.push(keyCode(keys[i], p));
+  }
+  const two = (c) => String(c).padStart(2, ' ');
+  if (codes.length === 1) return `${tag}  ${codes[0]}`;
+  if (codes.length === 2) return `${tag} ${two(codes[0])} ${two(codes[1])}`;
+  return tag + codes.map(two).join(',');
+}
+
+// Instruções de 2 bytes (p.218); as outras ocupam 1.
+function lineBytes(line, p) {
+  const { op, arg } = parse15(line, p);
+  const two = () => {
+    if (['lbl', 'gto', 'gsb'].includes(op)) return Boolean(arg.label?.startsWith('.'));
+    if (['sf', 'cf', 'ftest', 'fix', 'sci', 'eng', 'solve', 'integ', 'matrix'].includes(op)) return true;
+    if (['xch', 'dse', 'isg'].includes(op)) return arg.target === 'mat' || (Number.isInteger(arg.target) && arg.target >= 2);
+    if (op !== 'sto' && op !== 'rcl') return false;
+    if (arg.fn) return true;
+    if (arg.target === 'matrix') return op === 'sto';
+    if (arg.target === 'elem') return arg.m === 'ind';
+    return Boolean(arg.user);
+  };
+  return two() ? 2 : 1;
+}
+
+// Memória (Apêndice C): área comum, o que está em uso e o que sobra.
+function memory15({ dd, bytes, elements, complex }) {
+  const common = COMMON - dd;
+  const pp = Math.ceil(bytes / 7);
+  const uncommitted = common - pp - elements - (complex ? COMPLEX_REGISTERS : 0);
+  return { dd, common, pp, b: pp * 7 - bytes, uncommitted };
+}
+
+return { COMPLEX_REGISTERS, parse15, programmable15, storedLine, validLine15, lineText15, lineBytes, memory15 };
+})();
+
+const __m_complex = (() => {
+// Números complexos da HP-15C (funções puras sobre {re, im}). Ficha: docs/referencia/hp15c.md, §4.
+// Os ramos principais seguem a máquina: ln de negativo = +iπ e asin(x > 1) = π/2 − i·acosh(x) (p.133).
+// Domínio inválido lança CalcError(0); estouro volta como ±Infinity para o motor saturar.
+const { CalcError } = __m_errors;
+const { round10 } = __m_number;
+
+const err0 = () => new CalcError(0);
+const MAX_INT_POWER = 64;
+
+// zero nunca é negativo: nos cortes dos ramos, −0 levaria à resposta do outro lado
+const part = (v) => (Number.isNaN(v) ? 0 : v === 0 ? 0 : round10(v));
+function cplx(re, im = 0) {
+  return { re: re === 0 ? 0 : re, im: im === 0 ? 0 : im };
+}
+const out = (re, im) => ({ re: part(re), im: part(im) });
+const isZero = (z) => z.re === 0 && z.im === 0;
+
+// Operações sem arredondamento, usadas dentro das funções compostas.
+const add = (a, b) => cplx(a.re + b.re, a.im + b.im);
+const sub = (a, b) => cplx(a.re - b.re, a.im - b.im);
+const mul = (a, b) => cplx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+function div(a, b) {
+  if (isZero(b)) throw err0();
+  // algoritmo de Smith: não estoura ao elevar o divisor ao quadrado
+  if (Math.abs(b.re) >= Math.abs(b.im)) {
+    const r = b.im / b.re;
+    const d = b.re + b.im * r;
+    return cplx((a.re + a.im * r) / d, (a.im - a.re * r) / d);
+  }
+  const r = b.re / b.im;
+  const d = b.re * r + b.im;
+  return cplx((a.re * r + a.im) / d, (a.im * r - a.re) / d);
+}
+function sqrtRaw(z) {
+  if (z.im === 0) return z.re >= 0 ? cplx(Math.sqrt(z.re)) : cplx(0, Math.sqrt(-z.re));
+  const m = Math.hypot(z.re, z.im);
+  const a = Math.sqrt((m + Math.abs(z.re)) / 2);
+  const b = Math.abs(z.im) / (2 * a);
+  const s = z.im < 0 ? -1 : 1;
+  return z.re >= 0 ? cplx(a, s * b) : cplx(b, s * a);
+}
+function lnRaw(z) {
+  if (isZero(z)) throw err0();
+  return cplx(Math.log(Math.hypot(z.re, z.im)), Math.atan2(z.im === 0 ? 0 : z.im, z.re));
+}
+// e^(a+bi); o produto 0 × ∞ vira 0 (a parte que não existe não estoura)
+function expRaw(z) {
+  const m = Math.exp(z.re);
+  const times = (t) => (t === 0 ? 0 : m * t);
+  return cplx(times(Math.cos(z.im)), times(Math.sin(z.im)));
+}
+
+function cadd(a, b) {
+  const z = add(a, b);
+  return out(z.re, z.im);
+}
+function csub(a, b) {
+  const z = sub(a, b);
+  return out(z.re, z.im);
+}
+function cmul(a, b) {
+  const z = mul(a, b);
+  return out(z.re, z.im);
+}
+function cdiv(a, b) {
+  const z = div(a, b);
+  return out(z.re, z.im);
+}
+function crecip(z) {
+  return cdiv(cplx(1), z);
+}
+function csq(z) {
+  return cmul(z, z);
+}
+function csqrt(z) {
+  const r = sqrtRaw(z);
+  return out(r.re, r.im);
+}
+function cln(z) {
+  const r = lnRaw(z);
+  return out(r.re, r.im);
+}
+function clog(z) {
+  const r = lnRaw(z);
+  return out(r.re / Math.LN10, r.im / Math.LN10);
+}
+function cexp(z) {
+  const r = expRaw(z);
+  return out(r.re, r.im);
+}
+function cpow10(z) {
+  if (z.im === 0) return out(Math.pow(10, z.re), 0);
+  return cexp(cplx(z.re * Math.LN10, z.im * Math.LN10));
+}
+function cabs(z) {
+  return out(Math.hypot(z.re, z.im), 0);
+}
+
+// y elevado a x
+function cpow(y, x) {
+  if (isZero(y)) {
+    if (x.re <= 0) throw err0();
+    return cplx(0);
+  }
+  if (x.im === 0 && Number.isInteger(x.re) && Math.abs(x.re) <= MAX_INT_POWER) {
+    // multiplicação repetida: potências inteiras saem sem o resíduo do logaritmo
+    let r = cplx(1);
+    for (let k = 0; k < Math.abs(x.re); k++) r = mul(r, y);
+    if (x.re < 0) r = div(cplx(1), r);
+    return out(r.re, r.im);
+  }
+  return cexp(mul(x, lnRaw(y)));
+}
+
+const I = cplx(0, 1);
+const timesI = (z) => cplx(-z.im, z.re); // i·z
+const timesMinusI = (z) => cplx(z.im, -z.re); // −i·z
+const half = (z) => cplx(z.re / 2, z.im / 2);
+
+const sinhRaw = (z) => cplx(Math.sinh(z.re) * Math.cos(z.im), z.im === 0 ? 0 : Math.cosh(z.re) * Math.sin(z.im));
+const coshRaw = (z) => cplx(Math.cosh(z.re) * Math.cos(z.im), z.im === 0 || z.re === 0 ? 0 : Math.sinh(z.re) * Math.sin(z.im));
+function tanhRaw(z) {
+  if (Math.abs(z.re) > 350) return cplx(Math.sign(z.re), 0);
+  const d = Math.cosh(2 * z.re) + Math.cos(2 * z.im);
+  if (d === 0) return cplx(Infinity, 0);
+  return cplx(Math.sinh(2 * z.re) / d, Math.sin(2 * z.im) / d);
+}
+// atanh nos cortes reais (|x| > 1): a parte imaginária tem o sinal contrário ao de x, como o asin da máquina
+function atanhRaw(z) {
+  if (z.im === 0) {
+    const x = z.re;
+    if (Math.abs(x) < 1) return cplx(Math.atanh(x));
+    if (Math.abs(x) === 1) return cplx(x * Infinity);
+    return cplx(Math.log(Math.abs((1 + x) / (1 - x))) / 2, (-Math.sign(x) * Math.PI) / 2);
+  }
+  return half(lnRaw(div(add(cplx(1), z), sub(cplx(1), z))));
+}
+// asin(z) = −i·ln(iz + √(1 − z²))
+function asinRaw(z) {
+  if (z.im === 0 && Math.abs(z.re) <= 1) return cplx(Math.asin(z.re));
+  if (z.im === 0) return cplx((Math.sign(z.re) * Math.PI) / 2, -Math.sign(z.re) * Math.acosh(Math.abs(z.re)));
+  return timesMinusI(lnRaw(add(timesI(z), sqrtRaw(sub(cplx(1), mul(z, z))))));
+}
+const TRIG = {
+  sin: (z) => timesMinusI(sinhRaw(timesI(z))),
+  cos: (z) => coshRaw(timesI(z)),
+  tan: (z) => timesMinusI(tanhRaw(timesI(z))),
+  asin: asinRaw,
+  acos: (z) => sub(cplx(Math.PI / 2), asinRaw(z)),
+  atan: (z) => timesMinusI(atanhRaw(timesI(z))),
+};
+const HYPER = {
+  sinh: sinhRaw,
+  cosh: coshRaw,
+  tanh: tanhRaw,
+  asinh: (z) => timesMinusI(asinRaw(mul(I, z))),
+  acosh: (z) => lnAcosh(z),
+  atanh: atanhRaw,
+};
+// acosh(z) = ln(z + √(z − 1)·√(z + 1))
+function lnAcosh(z) {
+  return lnRaw(add(z, mul(sqrtRaw(sub(z, cplx(1))), sqrtRaw(add(z, cplx(1))))));
+}
+
+// fn: sin cos tan asin acos atan (ângulos em radianos)
+function ctrig(fn, z) {
+  const r = TRIG[fn](z);
+  return out(r.re, r.im);
+}
+
+// fn: sinh cosh tanh asinh acosh atanh
+function chyper(fn, z) {
+  const r = HYPER[fn](z);
+  return out(r.re, r.im);
+}
+
+return { cplx, cadd, csub, cmul, cdiv, crecip, csq, csqrt, cln, clog, cexp, cpow10, cabs, cpow, ctrig, chyper };
+})();
+
+const __m_matrix = (() => {
+// Matrizes da HP-15C (funções puras). Matriz = { rows, cols, data (linha a linha), lu }.
+// `lu` é null ou { perm, exact }: a matriz está em forma LU (L abaixo da diagonal, U nela e acima), `perm` diz que linha
+// original ocupa cada linha e `exact` guarda a fatoração sem arredondar, para as contas seguintes não perderem dígitos.
+// Os resultados saem com a precisão do JavaScript: quem arredonda a 10 dígitos é o motor. Ficha: hp15c.md, §5.
+const { CalcError } = __m_errors;
+
+const MAX_ORDER = 8; // inversa, determinante e AX = B (p.269)
+const TINY = 1e-10; // pivô nulo de matriz singular, relativo à coluna (a confirmar)
+const bad = () => new CalcError(11);
+
+function matrix(rows, cols, data) {
+  if (rows === 0 || cols === 0) return { rows: 0, cols: 0, data: [], lu: null };
+  return { rows, cols, data: data ? [...data] : new Array(rows * cols).fill(0), lu: null };
+}
+
+function resize(m, rows, cols) {
+  const size = rows * cols;
+  return matrix(rows, cols, Array.from({ length: size }, (_, i) => m.data[i] ?? 0));
+}
+
+const at = (m, i, j) => m.data[i * m.cols + j];
+const build = (rows, cols, fn) => matrix(rows, cols, Array.from({ length: rows * cols }, (_, k) => fn(Math.floor(k / cols), k % cols)));
+
+function elementwise(a, b, fn) {
+  if (a.rows !== b.rows || a.cols !== b.cols) throw bad();
+  return matrix(a.rows, a.cols, a.data.map((v, i) => fn(v, b.data[i])));
+}
+
+function scalar(m, fn) {
+  return matrix(m.rows, m.cols, m.data.map(fn));
+}
+
+function mul(a, b) {
+  if (a.cols !== b.rows) throw bad();
+  return build(a.rows, b.cols, (i, j) => {
+    let s = 0;
+    for (let k = 0; k < a.cols; k++) s += at(a, i, k) * at(b, k, j);
+    return s;
+  });
+}
+
+function transpose(m) {
+  return build(m.cols, m.rows, (i, j) => at(m, j, i));
+}
+
+function rowNorm(m) {
+  let max = 0;
+  for (let i = 0; i < m.rows; i++) max = Math.max(max, m.data.slice(i * m.cols, (i + 1) * m.cols).reduce((s, v) => s + Math.abs(v), 0));
+  return max;
+}
+
+function frobenius(m) {
+  return Math.hypot(...m.data);
+}
+
+const square = (m) => {
+  if (m.rows === 0 || m.rows !== m.cols || m.rows > MAX_ORDER) throw bad();
+};
+
+// Doolittle com pivotamento parcial. Matriz que já está em forma LU volta como está.
+function decompose(m) {
+  square(m);
+  if (m.lu) return m;
+  const n = m.rows;
+  const a = [...m.data];
+  const perm = Array.from({ length: n }, (_, i) => i);
+  const scale = Array.from({ length: n }, (_, j) => Math.max(...perm.map((i) => Math.abs(at(m, i, j)))));
+  for (let k = 0; k < n; k++) {
+    let p = k;
+    for (let i = k + 1; i < n; i++) if (Math.abs(a[i * n + k]) > Math.abs(a[p * n + k])) p = i;
+    if (p !== k) {
+      for (let j = 0; j < n; j++) [a[k * n + j], a[p * n + j]] = [a[p * n + j], a[k * n + j]];
+      [perm[k], perm[p]] = [perm[p], perm[k]];
+    }
+    if (a[k * n + k] === 0) a[k * n + k] = (scale[k] || 1) * TINY;
+    for (let i = k + 1; i < n; i++) {
+      const f = a[i * n + k] / a[k * n + k];
+      a[i * n + k] = f;
+      for (let j = k + 1; j < n; j++) {
+        const v = a[i * n + j] - f * a[k * n + j];
+        // o que sobra de um cancelamento quase total é zero (a máquina trabalha em decimal)
+        a[i * n + j] = Math.abs(v) <= 1e-14 * Math.abs(a[i * n + j]) ? 0 : v;
+      }
+    }
+  }
+  return { rows: n, cols: n, data: a, lu: { perm, exact: [...a] } };
+}
+
+function determinant(m) {
+  const { rows: n, lu } = decompose(m);
+  // paridade da permutação: cada ciclo de tamanho k vale k − 1 trocas
+  const seen = new Array(n).fill(false);
+  let sign = 1;
+  for (let i = 0; i < n; i++) {
+    for (let j = i, len = 0; !seen[j]; j = lu.perm[j], len++) {
+      seen[j] = true;
+      if (len > 0) sign = -sign;
+    }
+  }
+  let det = sign;
+  for (let i = 0; i < n; i++) det *= lu.exact[i * n + i];
+  return det;
+}
+
+// X tal que A·X = B
+function solve(a, b) {
+  const { rows: n, lu } = decompose(a);
+  if (b.rows !== n) throw bad();
+  const u = lu.exact;
+  const x = matrix(n, b.cols);
+  for (let c = 0; c < b.cols; c++) {
+    const y = lu.perm.map((r) => at(b, r, c));
+    for (let i = 0; i < n; i++) for (let k = 0; k < i; k++) y[i] -= u[i * n + k] * y[k];
+    for (let i = n - 1; i >= 0; i--) {
+      for (let k = i + 1; k < n; k++) y[i] -= u[i * n + k] * y[k];
+      y[i] /= u[i * n + i];
+      x.data[i * b.cols + c] = y[i];
+    }
+  }
+  return x;
+}
+
+function inverse(m) {
+  square(m);
+  return solve(m, build(m.rows, m.rows, (i, j) => (i === j ? 1 : 0)));
+}
+
+// R − Y·X
+function residual(r, y, x) {
+  return elementwise(r, mul(y, x), (a, b) => a - b);
+}
+
+// ZC (m × 2n, pares real/imaginário) → ZP (2m × n, parte real em cima)
+function toPartitioned(m) {
+  if (m.rows === 0 || m.cols % 2) throw bad();
+  const n = m.cols / 2;
+  return build(2 * m.rows, n, (i, j) => at(m, i % m.rows, 2 * j + (i < m.rows ? 0 : 1)));
+}
+
+function toComplexForm(m) {
+  if (m.rows === 0 || m.rows % 2) throw bad();
+  const h = m.rows / 2;
+  return build(h, 2 * m.cols, (i, j) => at(m, i + (j % 2 ? h : 0), Math.floor(j / 2)));
+}
+
+// ZP (2m × n) → Z̃ (2m × 2n) = [X −Y; Y X]
+function toTilde(m) {
+  if (m.rows === 0 || m.rows % 2) throw bad();
+  const h = m.rows / 2;
+  const n = m.cols;
+  return build(m.rows, 2 * n, (i, j) => {
+    if (j < n) return at(m, i, j);
+    const v = at(m, (i + h) % m.rows, j - n);
+    return i < h && v !== 0 ? -v : v;
+  });
+}
+
+function fromTilde(m) {
+  if (m.rows === 0 || m.cols % 2) throw bad();
+  const n = m.cols / 2;
+  return build(m.rows, n, (i, j) => at(m, i, j));
+}
+
+return { MAX_ORDER, matrix, resize, elementwise, scalar, mul, transpose, rowNorm, frobenius, decompose, determinant, solve, inverse, residual, toPartitioned, toComplexForm, toTilde, fromTilde };
+})();
+
+const __m_engine15 = (() => {
+// Motor da HP-15C: a base das científicas (enginesci.js) mais modo complexo, matrizes, registrador I ampliado e a
+// memória repartida em registradores. Ficha: docs/referencia/hp15c.md.
+// Um descritor de matriz anda na pilha e nos registradores como o texto 'A'..'E'.
+const { EngineSci, SCI_OPS } = __m_enginesci;
+const { Stack15 } = __m_stack15;
+const { Registers } = __m_registers;
+const { CalcError } = __m_errors;
+const { getProfile, hasProfile } = __m_profiles;
+const { accumulate } = __m_stats;
+const { OVERFLOW, clampResult, toPolar, toRect } = __m_scimath;
+const { formatDisplay } = __m_sciformat;
+const { isgStep, dseStep } = __m_programsci;
+const { parse15, programmable15, storedLine, validLine15, lineText15, lineBytes, memory15, COMPLEX_REGISTERS } = __m_program15;
+const { cplx, cadd, csub, cmul, cdiv, cpow, csqrt, csq, cln, clog, crecip, cexp, cpow10, cabs, ctrig, chyper } = __m_complex;
+const { matrix, resize, elementwise, scalar, mul, transpose, rowNorm, frobenius, decompose, determinant, inverse, solve, residual, toPartitioned, toComplexForm, toTilde, fromTilde, MAX_ORDER } = __m_matrix;
+
+const VERSION = 1;
+const NAMES = ['A', 'B', 'C', 'D', 'E'];
+const SEGMENTS = { A: 'A', B: 'b', C: 'C', D: 'd', E: 'E' }; // como o visor de segmentos escreve
+const STACK_SLOTS = ['x', 'y', 'z', 't', 'lastX'];
+const LABEL_KEY = { A: 'sqrt', B: 'exp', C: 'pow10', D: 'yx', E: 'recip' };
+const ARG_NAMES = { sqrt: 'A', exp: 'B', pow10: 'C', yx: 'D', recip: 'E', tan: 'I', cos: '(i)', chs: 'MATRIX', eex: 'RESULT', sin: 'DIM', enter: 'RAN#' };
+const DEFAULT_DD = 19;
+const MAX_DD = 97;
+const MAX_RETURNS_15 = 7;
+const MAX_BUF = 8;
+
+const bad = () => new Error('estado salvo inválido');
+const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= OVERFLOW;
+const isMat = (v) => typeof v === 'string';
+const isName = (v) => NAMES.includes(v);
+const value = (v) => num(v) || isName(v);
+const emptyMats = () => Object.fromEntries(NAMES.map((n) => [n, matrix(0, 0)]));
+
+// ---------- tabelas de operações ----------
+// Só números: um descritor de matriz em X (ou em Y, nas de dois) é Error 1.
+const real = (name, arity) => (e, a) => {
+  e._numbers(arity);
+  SCI_OPS[name](e, a);
+};
+// Vale também no modo complexo, com a função de `complex.js`.
+const complexOne = (name, fn) => (e, a) => {
+  e._numbers(1);
+  if (e.stack.im) e._cunary((z) => fn(z, e, a));
+  else SCI_OPS[name](e, a);
+};
+const complexTwo = (name, fn) => (e, a) => {
+  e._numbers(2);
+  if (e.stack.im) e._cbinary(fn);
+  else SCI_OPS[name](e, a);
+};
+// Aritmética: matriz, complexo ou real.
+const arithmetic = (name, fn) => (e, a) => {
+  e.stack.commit();
+  if (isMat(e.stack.x) || isMat(e.stack.y)) e._matrixBinary(name);
+  else complexTwo(name, fn)(e, a);
+};
+
+const REAL_ONE = ['int', 'frac', 'rnd', 'fact', 'toHms', 'fromHms', 'toRad', 'toDeg'];
+const REAL_TWO = ['pct', 'dpct'];
+const COMPLEX_ONE = {
+  sqrt: csqrt, sq: csq, ln: cln, log: clog, exp: cexp, pow10: cpow10, abs: cabs,
+  sin: (z) => ctrig('sin', z), cos: (z) => ctrig('cos', z), tan: (z) => ctrig('tan', z),
+  asin: (z) => ctrig('asin', z), acos: (z) => ctrig('acos', z), atan: (z) => ctrig('atan', z),
+  hyp: (z, e, a) => chyper(a.fn + 'h', z), ahyp: (z, e, a) => chyper('a' + a.fn + 'h', z),
+  // só estas duas seguem o modo de ângulo no modo complexo (p.134)
+  toPolar: (z, e) => { const p = toPolar(z.re, z.im, e.angle); return cplx(p.r, p.theta); },
+  toRect: (z, e) => { const p = toRect(z.re, z.im, e.angle); return cplx(p.x, p.y); },
+};
+
+const TESTS = [ // g TEST n (p.91)
+  (x) => x !== 0, (x) => x > 0, (x) => x < 0, (x) => x >= 0, (x) => x <= 0,
+  (x, y) => x === y, (x, y) => x !== y, (x, y) => x > y, (x, y) => x < y, (x, y) => x >= y,
+];
+
+const OPS15 = {
+  ...SCI_OPS,
+  ...Object.fromEntries(REAL_ONE.map((n) => [n, real(n, 1)])),
+  ...Object.fromEntries(REAL_TWO.map((n) => [n, real(n, 2)])),
+  ...Object.fromEntries(Object.entries(COMPLEX_ONE).map(([n, fn]) => [n, complexOne(n, fn)])),
+  add: arithmetic('add', cadd),
+  sub: arithmetic('sub', csub),
+  mul: arithmetic('mul', cmul),
+  div: arithmetic('div', cdiv),
+  yx: complexTwo('yx', cpow),
+  recip: (e, a) => {
+    e.stack.commit();
+    if (isMat(e.stack.x)) e._matrixInverse();
+    else complexOne('recip', crecip)(e, a);
+  },
+  chs: (e) => e._chs(),
+  bsp: (e, a) => {
+    if (e.blink) e.blink = false; // ← apaga a flag 9 e não mexe no número
+    else SCI_OPS.bsp(e, a);
+  },
+  // Py,x e Cy,x sobre matriz: ZC → ZP e ZP → ZC
+  perm: (e, a) => e._transformOr(toPartitioned, () => real('perm', 2)(e, a)),
+  comb: (e, a) => e._transformOr(toComplexForm, () => real('comb', 2)(e, a)),
+  lstx: (e) => e._lastX(),
+  clearPrefix: (e) => { if (!isMat(e.stack.x)) SCI_OPS.clearPrefix(e); },
+  cplx: (e) => e._makeComplex(),
+  swapIm: (e) => e._swapIm(),
+  showIm: (e) => {
+    if (!e.stack.im) throw new CalcError(3);
+    e.temp = e._text(e.stack.im.x);
+  },
+  sto: (e, a) => e._store(a),
+  rcl: (e, a) => e._recall(a),
+  xch: (e, a) => e._exchange(a),
+  dim: (e, a) => e._dimension(a),
+  result: (e, a) => { e.result = a.m; e.stack.liftEnabled = true; },
+  matrix: (e, a) => e._matrixOp(a.n),
+  fix: (e, a) => { e.fmt = { mode: 'fix', digits: e._digits(a.n) }; },
+  sci: (e, a) => { e.fmt = { mode: 'sci', digits: e._digits(a.n) }; },
+  eng: (e, a) => { e.fmt = { mode: 'eng', digits: e._digits(a.n) }; },
+  sf: (e, a) => e._setFlag(e._flagNumber(a.n), true),
+  cf: (e, a) => e._setFlag(e._flagNumber(a.n), false),
+  ftest: (e, a) => e._test(e._flagValue(e._flagNumber(a.n))),
+  test: (e, a) => e._compare(a.n),
+  testEq0: (e) => e._compare('eq0'),
+  testLe: (e) => e._compare('le'),
+  isg: (e, a) => e._loopOn(a, isgStep),
+  dse: (e, a) => e._loopOn(a, dseStep),
+  solve: (e) => { e.temp = 'Em breve'; },
+  integ: (e) => { e.temp = 'Em breve'; },
+};
+
+const TAPE15 = new Set(['matrix', 'cplx', 'swapIm', 'xch', 'dim']);
+
+class Engine15 extends EngineSci {
+  constructor(opts = {}) {
+    super({ ...opts, profile: opts.profile ?? '15c' });
+    this.stack = new Stack15();
+    this.dd = DEFAULT_DD; // maior registrador de dados
+    this.regs = new Registers(DEFAULT_DD + 1);
+    this.mats = emptyMats();
+    this.result = 'A';
+    this.flags = new Array(8).fill(false); // 8 = modo complexo e 9 = estouro ficam à parte
+    this.blink = false; // flag 9
+  }
+
+  reset() {
+    Object.assign(this, new Engine15({ locale: this.locale, profile: this.profile }));
+  }
+
+  // ---------- pontos de extensão ----------
+  _ops() {
+    return OPS15;
+  }
+
+  _taped(op) {
+    return super._taped(op) || TAPE15.has(op);
+  }
+
+  _parse(keys) {
+    return parse15(keys, getProfile(this.profile));
+  }
+
+  _programmable(ins) {
+    return programmable15(ins);
+  }
+
+  _lineText(n, line) {
+    return lineText15(n, line, getProfile(this.profile));
+  }
+
+  _text(v) {
+    if (!isMat(v)) return formatDisplay(v, this.fmt, this.locale);
+    const m = this.mats[v];
+    return `${SEGMENTS[v]}${m.lu ? '--' : ''} ${m.rows} ${m.cols}`;
+  }
+
+  _regCount() {
+    return this.dd + 1;
+  }
+
+  _maxReturns() {
+    return MAX_RETURNS_15;
+  }
+
+  get state() {
+    const s = super.state;
+    const im = this.stack.im;
+    return {
+      ...s,
+      complex: Boolean(im),
+      im: im ? { ...im } : null,
+      texts: { ...s.texts, im: im ? Object.fromEntries(STACK_SLOTS.map((k) => [k, this._text(im[k])])) : null },
+      matrices: NAMES.filter((n) => this.mats[n].rows).map((n) => ({ name: SEGMENTS[n], rows: this.mats[n].rows, cols: this.mats[n].cols, lu: Boolean(this.mats[n].lu) })),
+      result: SEGMENTS[this.result],
+      dd: this.dd,
+      blink: this.blink,
+      flags: [...this.flags, Boolean(im), this.blink],
+    };
+  }
+
+  loadValue(v) {
+    if (Number.isFinite(Number(v))) super.loadValue(v);
+  }
+
+  // ---------- memória ----------
+  _bytes(prog = this.prog) {
+    const p = getProfile(this.profile);
+    return prog.reduce((sum, line) => sum + lineBytes(line, p), 0);
+  }
+
+  _elements(except) {
+    return NAMES.reduce((sum, n) => sum + (n === except ? 0 : this.mats[n].data.length), 0);
+  }
+
+  _memory(changes = {}) {
+    return memory15({ dd: this.dd, bytes: this._bytes(), elements: this._elements(), complex: Boolean(this.stack.im), ...changes });
+  }
+
+  // Cabe uma matriz de `size` elementos no lugar da matriz `name`?
+  _fits(name, size) {
+    if (this._memory({ elements: this._elements(name) + size }).uncommitted < 0) throw new CalcError(10);
+  }
+
+  _memText() {
+    const m = this._memory();
+    const two = (n) => String(n).padStart(2, '0');
+    return `${two(m.dd)} ${two(m.uncommitted)} ${two(m.pp)}-${m.b}`;
+  }
+
+  _enterComplex() {
+    if (this.stack.im) return;
+    if (this._memory().uncommitted < COMPLEX_REGISTERS) throw new CalcError(10);
+    this.stack.commit();
+    this.stack.complexOn();
+  }
+
+  // ---------- programação ----------
+  _program(ins) {
+    if (ins.op === 'solve' || ins.op === 'integ') this.temp = 'Em breve';
+    else super._program(this._programmable(ins) ? { ...ins, line: storedLine(ins, this.user) } : ins);
+  }
+
+  _write(line) {
+    const p = getProfile(this.profile);
+    const next = [...this.prog];
+    next.splice(this.pc, 0, [...line]);
+    if (next.length > p.maxLines || this._memory({ bytes: this._bytes(next) }).uncommitted < 0) throw new CalcError(4);
+    this.prog = next;
+    this.pc++;
+    this.ret = [];
+  }
+
+  _shrink() {} // os registradores de dados não viram linhas: a área comum é à parte
+
+  _findLabel(label) {
+    const keys = label.startsWith('.') ? ['dot', label[1]] : [LABEL_KEY[label] ?? label];
+    const wanted = ['f', 'sst', ...keys].join(' ');
+    const len = this.prog.length;
+    const from = Math.max(this.pc, 1) - 1;
+    for (let i = 0; i < len; i++) {
+      const n = (from + i) % len;
+      if (this.prog[n].join(' ') === wanted) return n + 1;
+    }
+    throw new CalcError(4);
+  }
+
+  // GTO/GSB I: positivo = rótulo (0-9, .0-.9, A-E), negativo = linha; descritor = rótulo da letra (p.109, p.174)
+  _target(a) {
+    if (!a.indirect) return super._target(a);
+    if (isMat(this.idx)) return this._findLabel(this.idx);
+    const n = Math.trunc(Math.abs(this.idx));
+    if (this.idx < 0) return super._target({ line: n });
+    if (n > 24) throw new CalcError(4);
+    return this._findLabel(n < 10 ? String(n) : n < 20 ? '.' + (n - 10) : NAMES[n - 20]);
+  }
+
+  _gsb(a) {
+    if (a.indirect && !isMat(this.idx) && this.idx < 0) throw new CalcError(4); // linha não vale no GSB (p.271)
+    super._gsb(a);
+  }
+
+  // ---------- resultados ----------
+  _fin(v) {
+    const r = clampResult(v);
+    if (r.over) this.blink = true; // flag 9: o programa continua (p.61)
+    return r.value;
+  }
+
+  // X (e Y, nas de dois) precisam ser números
+  _numbers(arity) {
+    const s = this.stack;
+    s.commit();
+    if (isMat(s.x) || (arity === 2 && isMat(s.y))) throw new CalcError(1);
+  }
+
+  _cunary(fn) {
+    const s = this.stack;
+    s.commit();
+    const z = cplx(s.x, s.im.x);
+    const r = fn(z);
+    const re = this._fin(r.re);
+    const im = this._fin(r.im);
+    s.lastX = z.re;
+    s.im.lastX = z.im;
+    s.setResult(re);
+    s.im.x = im;
+  }
+
+  _cbinary(fn) {
+    const s = this.stack;
+    s.commit();
+    const x = cplx(s.x, s.im.x);
+    const r = fn(cplx(s.y, s.im.y), x);
+    const re = this._fin(r.re);
+    const im = this._fin(r.im);
+    s.lastX = x.re;
+    s.im.lastX = x.im;
+    s.setResult(re);
+    s.im.x = im;
+    s.y = s.z;
+    s.z = s.t;
+    s.dropIm();
+  }
+
+  _chs() {
+    const s = this.stack;
+    if (!s.entering && isMat(s.x)) {
+      const m = this.mats[s.x];
+      this.mats[s.x] = scalar(m, (v) => (v === 0 ? 0 : -v));
+      s.liftEnabled = true;
+      return;
+    }
+    const entering = s.entering;
+    this._entry((st) => st.chs());
+    if (!entering && s.x !== 0) s.liftEnabled = true; // com zero, a elevação não é habilitada (p.271)
+  }
+
+  _lastX() {
+    const s = this.stack;
+    s.commit();
+    const im = s.im?.lastX;
+    s.recall(s.lastX);
+    if (s.im) s.im.x = im;
+  }
+
+  // f I: X vira a parte imaginária e a pilha desce (p.123)
+  _makeComplex() {
+    this._numbers(2);
+    this._enterComplex();
+    const s = this.stack;
+    const imaginary = s.x;
+    s.setResult(s.y);
+    s.y = s.z;
+    s.z = s.t;
+    s.im.x = s.im.y;
+    s.dropIm();
+    s.im.x = imaginary;
+  }
+
+  _swapIm() {
+    this._numbers(1);
+    this._enterComplex();
+    const s = this.stack;
+    const x = s.x;
+    s.setResult(s.im.x);
+    s.im.x = x;
+  }
+
+  // ---------- flags e testes ----------
+  _digits(n) {
+    if (n !== 'I') return n;
+    if (isMat(this.idx)) throw new CalcError(1);
+    return Math.min(9, Math.max(0, Math.trunc(this.idx)));
+  }
+
+  _flagNumber(n) {
+    if (n !== 'I') return n;
+    if (isMat(this.idx)) throw new CalcError(1);
+    const f = Math.trunc(Math.abs(this.idx));
+    if (f > 9) throw new CalcError(6);
+    return f;
+  }
+
+  _flagValue(n) {
+    if (n === 8) return Boolean(this.stack.im);
+    return n === 9 ? this.blink : this.flags[n];
+  }
+
+  _setFlag(n, on) {
+    if (n === 8) {
+      if (on) this._enterComplex();
+      else this.stack.complexOff();
+    } else if (n === 9) this.blink = on;
+    else this.flags[n] = on;
+  }
+
+  _compare(test) {
+    const { x, y, im } = this.stack;
+    if (isMat(x) || isMat(y) && [5, 6].includes(test)) {
+      // com descritores só valem x=0, TEST 0, 5 e 6 (p.174)
+      if (test === 'eq0') return this._test(false);
+      if (test === 0) return this._test(true);
+      if (test === 5) return this._test(x === y);
+      if (test === 6) return this._test(x !== y);
+      throw new CalcError(1);
+    }
+    if (im) { // comparações complexas (p.132)
+      const zero = x === 0 && im.x === 0;
+      const same = x === y && im.x === im.y;
+      if (test === 'eq0') return this._test(zero);
+      if (test === 0) return this._test(!zero);
+      if (test === 5) return this._test(same);
+      if (test === 6) return this._test(!same);
+    }
+    if (test === 'eq0') return this._test(x === 0);
+    if (isMat(y) && (test === 'le' || test >= 7)) throw new CalcError(1);
+    if (test === 'le') return this._test(x <= y);
+    return this._test(TESTS[test](x, y));
+  }
+
+  // ---------- registradores e elementos ----------
+  _check(n) {
+    if (n !== 'I' && n > this.dd) throw new CalcError(3);
+  }
+
+  _matrixName(m) {
+    if (m !== 'I' && m !== 'ind') return m;
+    if (!isMat(this.idx)) throw new CalcError(11);
+    return this.idx;
+  }
+
+  // posição do elemento (linha e coluna contadas de 1)
+  _offset(name, row, col) {
+    const m = this.mats[name];
+    if (isMat(row) || isMat(col)) throw new CalcError(1);
+    const r = Math.trunc(Math.abs(row));
+    const c = Math.trunc(Math.abs(col));
+    if (r < 1 || r > m.rows || c < 1 || c > m.cols) throw new CalcError(3);
+    return { r, c, i: (r - 1) * m.cols + c - 1 };
+  }
+
+  _setElement(name, i, v) {
+    if (isMat(v)) throw new CalcError(1);
+    const m = this.mats[name];
+    m.data[i] = v;
+    if (m.lu) m.lu.exact[i] = v;
+  }
+
+  // Alvo de STO, RCL, x≷, DSE e ISG: registrador, I, (i) ou o elemento indicado por R0 e R1.
+  _ref(a) {
+    let name = a.target === 'mat' ? a.m : null;
+    if (a.target === 'ind' && isMat(this.idx)) name = this.idx;
+    if (!name) {
+      let n = a.target;
+      if (n === 'ind') n = Math.trunc(Math.abs(this.idx));
+      this._check(n);
+      return { get: () => this._get(n), set: (v) => this._set(n, v) };
+    }
+    const at = this._offset(name, this._get(0), this._get(1));
+    return { matrix: name, at, get: () => this.mats[name].data[at.i], set: (v) => this._setElement(name, at.i, v) };
+  }
+
+  // Modo USER: mostra o elemento e passa ao seguinte; num programa, ao voltar a 1,1 pula a próxima linha (p.176).
+  _advance(ref, a) {
+    if (!ref.matrix) return;
+    if (!this.running) this.pauses.push(`${SEGMENTS[ref.matrix]}  ${ref.at.r},${ref.at.c}`);
+    if (!(this.running ? a.user : this.user)) return;
+    const { rows, cols } = this.mats[ref.matrix];
+    let { r, c } = ref.at;
+    let wrapped = false;
+    if (++c > cols) {
+      c = 1;
+      if (++r > rows) {
+        r = 1;
+        wrapped = true;
+      }
+    }
+    this._set(0, r);
+    this._set(1, c);
+    if (wrapped) this._test(false);
+  }
+
+  _store(a) {
+    const s = this.stack;
+    s.commit();
+    const x = s.x;
+    if (a.target === 'ran') {
+      this._numbers(1);
+      super._store(a);
+      return;
+    }
+    if (a.target === 'result') {
+      if (!isMat(x)) throw new CalcError(11);
+      this.result = x;
+    } else if (a.target === 'matrix') this._copyTo(a.m, x);
+    else if (a.target === 'elem') {
+      const name = this._matrixName(a.m);
+      const at = this._offset(name, s.y, s.x);
+      const v = s.z;
+      this._setElement(name, at.i, v);
+      s.x = v; // a linha e a coluna saem da pilha
+      s.y = s.t;
+      s.z = s.t;
+    } else {
+      const ref = this._ref(a);
+      if (!a.fn) ref.set(x);
+      else ref.set(this._combine(a.fn, ref.get(), x));
+      this._advance(ref, a);
+    }
+    s.liftEnabled = true;
+  }
+
+  // aritmética de registrador: `a` é o lado esquerdo da conta
+  _combine(fn, a, b) {
+    if (isMat(a) || isMat(b)) throw new CalcError(1);
+    if (fn === 'div' && b === 0) throw new CalcError(0);
+    return this._fin({ add: a + b, sub: a - b, mul: a * b, div: a / b }[fn]);
+  }
+
+  _recall(a) {
+    const s = this.stack;
+    s.commit();
+    if (a.target === 'sigma') {
+      const r = this._statRegs();
+      this._two(r[1], r[3]);
+    } else if (a.target === 'ran') s.recall(this.seed);
+    else if (a.target === 'result') s.recall(this.result);
+    else if (a.target === 'matrix') s.recall(a.m);
+    else if (a.target === 'dim') {
+      if (a.m === 'ind') s.recall(this.dd);
+      else {
+        const m = this.mats[this._matrixName(a.m)];
+        this._two(m.cols, m.rows); // linhas em Y, colunas em X
+      }
+    } else if (a.target === 'elem') {
+      const name = this._matrixName(a.m);
+      const at = this._offset(name, s.y, s.x);
+      s.setResult(this.mats[name].data[at.i]);
+      s.y = s.z;
+      s.z = s.t;
+    } else {
+      const ref = this._ref(a);
+      if (!a.fn) s.recall(ref.get());
+      else s.setResult(this._combine(a.fn, s.x, ref.get())); // não eleva a pilha nem grava LAST X
+      this._advance(ref, a);
+    }
+  }
+
+  _exchange(a) {
+    const s = this.stack;
+    s.commit();
+    const ref = this._ref(a);
+    const old = ref.get();
+    ref.set(s.x);
+    s.setResult(old);
+  }
+
+  _loopOn(a, step) {
+    const ref = this._ref(a);
+    const v = ref.get();
+    if (isMat(v)) throw new CalcError(1);
+    const r = step(v);
+    ref.set(this._fin(r.value));
+    this._test(!r.skip);
+  }
+
+  // f DIM (i) reparte a memória; f DIM letra (ou I) dimensiona uma matriz.
+  _dimension(a) {
+    const s = this.stack;
+    s.commit();
+    if (a.m === 'ind') {
+      this._numbers(1);
+      const dd = Math.max(1, Math.trunc(s.x));
+      if (dd > MAX_DD || this._memory({ dd }).uncommitted < 0) throw new CalcError(10);
+      const old = this.regs.values();
+      this.regs = new Registers(dd + 1);
+      for (let n = 0; n <= Math.min(dd, this.dd); n++) this.regs.store(n, old[n]);
+      this.dd = dd;
+    } else {
+      const name = this._matrixName(a.m);
+      this._numbers(2);
+      const rows = Math.trunc(Math.abs(s.y));
+      const cols = Math.trunc(Math.abs(s.x));
+      this._fits(name, rows * cols);
+      this.mats[name] = resize(this.mats[name], rows, cols);
+    }
+    s.liftEnabled = true;
+  }
+
+  // ---------- estatística (R2 a R7) ----------
+  _statRegs() {
+    if (this.dd < 7) throw new CalcError(3);
+    const r = this.regs.values().slice(2, 8);
+    if (r.some(isMat)) throw new CalcError(1);
+    return r;
+  }
+
+  _sigma(sign) {
+    this._numbers(2);
+    const s = this.stack;
+    const next = accumulate(this._statRegs(), s.x, s.y, sign).map((v) => this._fin(v));
+    next.forEach((v, i) => this.regs.store(i + 2, v));
+    s.lastX = s.x;
+    s.x = next[0];
+    s.liftEnabled = false;
+    s.keepIm = false;
+  }
+
+  _estimate(fn) {
+    this._numbers(1);
+    super._estimate(fn);
+  }
+
+  _pair(fn) {
+    this._numbers(2);
+    super._pair(fn);
+  }
+
+  _clearStats() {
+    if (this.dd < 7) throw new CalcError(3);
+    for (let n = 2; n <= 7; n++) this.regs.store(n, 0);
+    const s = this.stack;
+    s.x = s.y = s.z = s.t = 0;
+    if (s.im) s.im.x = s.im.y = s.im.z = s.im.t = 0;
+  }
+
+  _clearReg() {
+    this.regs.clear();
+    this.idx = 0;
+  }
+
+  // ---------- matrizes ----------
+  _copyTo(name, x) {
+    if (isMat(x)) {
+      const from = this.mats[x];
+      this._fits(name, from.data.length);
+      this.mats[name] = { ...from, data: [...from.data], lu: from.lu && { perm: [...from.lu.perm], exact: [...from.lu.exact] } };
+    } else this.mats[name] = scalar(this.mats[name], () => x);
+  }
+
+  // arredonda a 10 dígitos (e satura) o que vai para a memória; a forma LU guarda a fatoração inteira à parte
+  _rounded(m) {
+    // a fatoração inteira também fica dentro da faixa: senão o estado salvo não abriria
+    const finite = (v) => (Number.isNaN(v) ? 0 : Math.max(-OVERFLOW, Math.min(OVERFLOW, v)));
+    return { ...m, data: m.data.map((v) => this._fin(v)), lu: m.lu && { perm: [...m.lu.perm], exact: m.lu.exact.map(finite) } };
+  }
+
+  _save(name, m) {
+    this._fits(name, m.data.length);
+    this.mats[name] = this._rounded(m);
+  }
+
+  // resultado em X; X vai para LAST X e, nas contas de dois argumentos, a pilha desce
+  _answer(v, drop) {
+    const s = this.stack;
+    s.lastX = s.x;
+    s.setResult(v);
+    if (drop) {
+      s.y = s.z;
+      s.z = s.t;
+    }
+  }
+
+  _matrixBinary(op) {
+    const { x, y } = this.stack;
+    const res = this.result;
+    const fn = { add: (a, b) => a + b, sub: (a, b) => a - b, mul: (a, b) => a * b, div: (a, b) => a / b }[op];
+    let out;
+    let lu = null;
+    if (isMat(x) && isMat(y)) {
+      if (op === 'mul') {
+        if (res === x || res === y) throw new CalcError(11);
+        out = mul(this.mats[y], this.mats[x]);
+      } else if (op === 'div') { // X⁻¹·Y; a matriz de X vira a sua LU
+        if (res === x) throw new CalcError(11);
+        lu = decompose(this.mats[x]);
+        out = solve(lu, this.mats[y]);
+      } else out = elementwise(this.mats[y], this.mats[x], fn);
+    } else if (isMat(y)) {
+      if (op === 'div' && x === 0) throw new CalcError(0);
+      out = scalar(this.mats[y], (v) => fn(v, x));
+    } else if (op === 'div') out = scalar(inverse(this.mats[x]), (v) => y * v);
+    else out = scalar(this.mats[x], (v) => fn(y, v));
+    this._fits(res, out.data.length);
+    if (lu) this.mats[x] = this._rounded(lu);
+    this._save(res, out);
+    this._answer(res, true);
+  }
+
+  _matrixInverse() {
+    const out = inverse(this.mats[this.stack.x]);
+    this._save(this.result, out);
+    this._answer(this.result, false);
+  }
+
+  // operação no próprio lugar (transposta e conversões): a pilha não se move
+  _inPlace(fn) {
+    const s = this.stack;
+    if (!isMat(s.x)) throw new CalcError(11);
+    this._save(s.x, fn(this.mats[s.x]));
+    s.liftEnabled = true;
+  }
+
+  _transformOr(fn, otherwise) {
+    this.stack.commit();
+    if (isMat(this.stack.x)) this._inPlace(fn);
+    else otherwise();
+  }
+
+  _matrixOp(n) {
+    const s = this.stack;
+    s.commit();
+    const { x, y } = s;
+    if (n === 0) this.mats = emptyMats();
+    else if (n === 1) {
+      this._set(0, 1);
+      this._set(1, 1);
+    } else if (n === 2) this._inPlace(toTilde);
+    else if (n === 3) this._inPlace(fromTilde);
+    else if (n === 4) this._inPlace(transpose);
+    else if (n === 5 || n === 6) {
+      const res = this.result;
+      if (!isMat(x) || !isMat(y) || res === x || res === y) throw new CalcError(11);
+      const out = n === 5 ? mul(transpose(this.mats[y]), this.mats[x]) : residual(this.mats[res], this.mats[y], this.mats[x]);
+      this._save(res, out);
+      this._answer(res, true);
+      return;
+    } else if (n === 7 || n === 8) { // normas: num programa, pulam a linha seguinte se X for número
+      if (isMat(x)) this._answer(this._fin((n === 7 ? rowNorm : frobenius)(this.mats[x])), false);
+      else s.lastX = x;
+      this._test(isMat(x));
+    } else { // determinante: a matriz resultado recebe a LU
+      if (!isMat(x)) throw new CalcError(11);
+      const lu = decompose(this.mats[x]);
+      const det = determinant(lu);
+      this._fits(this.result, lu.data.length);
+      this.mats[this.result] = this._rounded(lu);
+      this._answer(this._fin(det), false);
+      return;
+    }
+    s.liftEnabled = true;
+  }
+
+  // ---------- fita ----------
+  _record(ins) {
+    if (ins.op === 'gsb' && ins.arg.label) return this._push(`GSB ${ins.arg.label}`);
+    const at = ins.line.length > 1 && (ins.line[0] === 'f' || ins.line[0] === 'g') ? 1 : 0;
+    const key = this.keyById.get(ins.line[at]);
+    const label = (at ? key[ins.line[0]] : key.label) ?? key.label;
+    const rest = ins.line.slice(at + 1);
+    const args = [];
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i] === 'dot') args.push('.' + rest[++i]);
+      else if (rest[i] === 'g') args.push('g');
+      else if (ins.op === 'hyp' || ins.op === 'ahyp') args.push(this.keyById.get(rest[i]).label);
+      else args.push(ARG_NAMES[rest[i]] ?? this.keyById.get(rest[i]).label);
+    }
+    return this._push([label, ...args].join(' '));
+  }
+
+  _push(label) {
+    if (isMat(this.stack.x)) {
+      this.tokens = []; // um descritor não é um valor para reaproveitar
+      return undefined;
+    }
+    return super._push(label);
+  }
+
+  // ---------- serialização ----------
+  serialize() {
+    const o = JSON.parse(super.serialize());
+    const desc = {};
+    for (const k of STACK_SLOTS) {
+      if (!isMat(this.stack[k])) continue;
+      desc[k] = this.stack[k];
+      o.stack[k] = 0;
+    }
+    return JSON.stringify({ ...o, v: VERSION, desc, dd: this.dd, mats: this.mats, result: this.result, blink: this.blink });
+  }
+
+  static restore(json) {
+    const o = JSON.parse(json);
+    if (!o || typeof o !== 'object' || o.v !== VERSION) throw bad();
+    if (typeof o.profile !== 'string' || !hasProfile(o.profile) || !getProfile(o.profile).advanced) throw bad();
+    if (o.locale !== 'br' && o.locale !== 'us') throw bad();
+    const p = getProfile(o.profile);
+    const e = new Engine15({ profile: o.profile, locale: o.locale });
+    try {
+      e.stack = Stack15.fromJSON(o.stack);
+    } catch {
+      throw bad();
+    }
+    if (!o.desc || typeof o.desc !== 'object' || !Object.entries(o.desc).every(([k, v]) => STACK_SLOTS.includes(k) && isName(v))) throw bad();
+    Object.assign(e.stack, o.desc);
+    if (!STACK_SLOTS.every((k) => value(e.stack[k]) && (!e.stack.im || num(e.stack.im[k])))) throw bad();
+    if (!Number.isInteger(o.dd) || o.dd < 1 || o.dd > MAX_DD) throw bad();
+    if (!Array.isArray(o.regs) || o.regs.length !== o.dd + 1 || !o.regs.every(value) || !value(o.idx)) throw bad();
+    if (!o.fmt || !['fix', 'sci', 'eng'].includes(o.fmt.mode) || !Number.isInteger(o.fmt.digits) || o.fmt.digits < 0 || o.fmt.digits > 9) throw bad();
+    if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean' || typeof o.blink !== 'boolean') throw bad();
+    const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
+    if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse15(o.buf, p).state !== 'more')) throw bad();
+    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value));
+    if (!Array.isArray(o.tape) || !o.tape.every(line) || !Array.isArray(o.tokens)) throw bad();
+    if (!Array.isArray(o.flags) || o.flags.length !== 8 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
+    if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
+    if (!Array.isArray(o.prog) || o.prog.length > p.maxLines || !o.prog.every((l) => validLine15(l, p))) throw bad();
+    const lineNo = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+    if (!lineNo(o.pc, o.prog.length)) throw bad();
+    if (!Array.isArray(o.ret) || o.ret.length > MAX_RETURNS_15 || !o.ret.every((n) => lineNo(n, o.prog.length + 1))) throw bad();
+    if (!isName(o.result) || !o.mats || typeof o.mats !== 'object') throw bad();
+    const numbers = (a, size) => Array.isArray(a) && a.length === size && a.every((v) => typeof v === 'number' && Number.isFinite(v));
+    for (const name of NAMES) {
+      const m = o.mats[name];
+      if (!m || !Number.isInteger(m.rows) || !Number.isInteger(m.cols) || m.rows < 0 || m.cols < 0 || (m.rows === 0) !== (m.cols === 0)) throw bad();
+      const size = m.rows * m.cols;
+      if (size > MAX_DD || !numbers(m.data, size) || !m.data.every(num)) throw bad();
+      const lu = m.lu;
+      if (lu !== null) {
+        if (!lu || m.rows !== m.cols || m.rows > MAX_ORDER || !numbers(lu.exact, size) || !numbers(lu.perm, m.rows)) throw bad();
+        if ([...lu.perm].sort((a, b) => a - b).some((v, i) => v !== i)) throw bad();
+      }
+      e.mats[name] = { rows: m.rows, cols: m.cols, data: [...m.data], lu: lu && { perm: [...lu.perm], exact: [...lu.exact] } };
+    }
+    e.dd = o.dd;
+    e.regs = new Registers(o.dd + 1);
+    o.regs.forEach((v, n) => e.regs.store(n, v));
+    Object.assign(e, {
+      idx: o.idx,
+      fmt: { mode: o.fmt.mode, digits: o.fmt.digits },
+      angle: o.angle,
+      user: o.user,
+      buf: [...o.buf],
+      error: o.error && Number.isInteger(o.error.code) ? { code: o.error.code, message: String(o.error.message) } : null,
+      tape: o.tape.map((r) => ({ keys: r.keys, label: r.label, value: r.value, text: r.text })),
+      tokens: o.tokens.map(String),
+      flags: [...o.flags],
+      seed: o.seed,
+      prog: o.prog.map((l) => [...l]),
+      pc: o.pc,
+      prgm: o.prgm,
+      ret: [...o.ret],
+      result: o.result,
+      blink: o.blink,
+    });
+    if (e._memory().uncommitted < 0) throw bad();
+    return e;
+  }
+}
+
+return { Engine15 };
 })();
 
 const __m_engines = (() => {
@@ -6098,21 +7728,24 @@ const { Engine } = __m_engine;
 const { Engine16 } = __m_engine16;
 const { EngineBS } = __m_enginebs;
 const { EngineSci } = __m_enginesci;
+const { Engine15 } = __m_engine15;
 const { DEFAULT_PROFILE, getProfile, hasProfile } = __m_profiles;
 
 const BY_KIND = { dec: Engine, sci: EngineSci, int: Engine16, form: EngineBS };
+// a 15C é científica, com motor próprio
+const motorOf = (p) => (p.advanced ? Engine15 : BY_KIND[p.kind]);
 
 function createEngine(opts = {}) {
   const profile = opts.profile ?? DEFAULT_PROFILE;
-  const Motor = BY_KIND[getProfile(profile).kind];
+  const Motor = motorOf(getProfile(profile));
   return new Motor({ ...opts, profile });
 }
 
 function restoreEngine(json) {
   const o = JSON.parse(json);
   const id = o && typeof o === 'object' ? o.profile : undefined;
-  const kind = typeof id === 'string' && hasProfile(id) ? getProfile(id).kind : 'dec';
-  return BY_KIND[kind].restore(json);
+  const Motor = typeof id === 'string' && hasProfile(id) ? motorOf(getProfile(id)) : Engine;
+  return Motor.restore(json);
 }
 
 return { createEngine, restoreEngine };
@@ -6148,7 +7781,7 @@ function renderDisplay(el, s) {
   ensureStructure(el, getProfile(s.profile ?? '12c').indicators);
   const lit = {
     RPN: s.mode === 'rpn', ALG: s.mode === 'alg', '( )': s.parens > 0,
-    f: s.shift === 'f', g: s.shift === 'g', BEGIN: s.begin, C: s.compound || s.carry === true, 'D.MY': s.dmy, PRGM: s.prgm, UNDO: s.undo === true, G: s.oor === true,
+    f: s.shift === 'f', g: s.shift === 'g', BEGIN: s.begin, C: s.compound || s.carry === true || s.complex === true, 'D.MY': s.dmy, PRGM: s.prgm, UNDO: s.undo === true, G: s.oor === true,
     USER: s.user === true, RAD: s.angle === 'rad', GRAD: s.angle === 'grd',
   };
   for (const span of el.querySelectorAll('[data-ind]')) {
@@ -6156,6 +7789,7 @@ function renderDisplay(el, s) {
   }
   el.querySelector('.fmt-toggle').textContent = s.locale === 'br' ? 'BR' : 'US';
   el.querySelector('.digits').textContent = s.display;
+  el.querySelector('.digits').classList.toggle('blink', s.blink === true); // 15C: flag 9 (estouro)
   el.querySelector('.msg').textContent = s.error ? s.error.message : '';
   fit(el.querySelector('.digits'));
 }
@@ -6325,10 +7959,13 @@ function mountDrawer(ctx) {
     const texts = s.texts; // 16C e científicas já entregam os valores escritos no formato do visor
     const regName = (n) => (int ? (n >= 16 ? 'R.' + (n - 16).toString(16) : 'R' + n.toString(16)).toUpperCase() : n >= 10 ? 'R.' + (n - 10) : 'R' + n);
     const index = profile.kind === 'sci' && profile.labels ? cell('reg', 'data-reg="I"', 'I', texts.idx) : ''; // registrador I da 11C
+    // 15C: matrizes dimensionadas e a pilha imaginária do modo complexo
+    const matrices = (s.matrices ?? []).map((m) => cell('card', `data-mat="${m.name}"`, m.name + (m.lu ? ' LU' : ''), `${m.rows} × ${m.cols}`)).join('');
+    const imaginary = texts?.im ? '<div class="stack imag">' + STACK_REGS.map(([id, l]) => cell('stk', `data-im="${id}"`, l + ' · i', texts.im[id])).join('') + '</div>' : '';
     mem.innerHTML =
-      '<div class="cards">' + (!s.fin || int ? '' : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
+      '<div class="cards">' + (!s.fin || int ? matrices : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
       '<div class="regs">' + index + s.regs.map((v, n) => cell('reg', `data-reg="${n}"`, regName(n), texts ? texts.regs[n] : fmt(v, s))).join('') + '</div>' +
-      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, texts ? texts[id] : fmt(s.stack[id], s))).join('') + '</div>';
+      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, texts ? texts[id] : fmt(s.stack[id], s))).join('') + '</div>' + imaginary;
     tapeEl.innerHTML = '';
     s.tape.forEach((line, i) => {
       const li = document.createElement('li');
@@ -7164,7 +8801,8 @@ return { startReflex };
 })();
 
 const __m_verso_sci = (() => {
-// Verso das científicas (10C e 11C): trigonometria e conversões, estatística e programação.
+// Verso das científicas (10C, 11C e 15C): trigonometria e conversões, estatística e programação; a 15C tem ainda
+// números complexos e matrizes.
 // Cada exemplo acerta o formato (e o modo de ângulo) antes, para não depender do que estava na calculadora.
 // As teclas são ids de keymapsci.js; números entram dígito a dígito, com "." para a vírgula decimal.
 
@@ -7179,7 +8817,7 @@ const lesson = (id, title, text, listing, record, runs) =>
 
 // m: as teclas que mudam de um modelo para o outro
 function groups(m) {
-  const fix = 'f 7 4';
+  const fix = m.fix ?? 'f 7 4';
   const deg = `${m.deg} ${fix}`;
   const pairs = `${m.clear} ${fix} 2 enter 1 sigma 4 enter 2 sigma 5 enter 3 sigma 4 enter 4 sigma 5 enter 5 sigma`;
   return [
@@ -7221,6 +8859,7 @@ function groups(m) {
         ]),
       ],
     },
+    ...(m.extra ? m.extra(fix) : []),
     { id: 'prog', tag: 'PRGM', title: 'Programação', note: m.progNote, items: m.lessons(fix) },
   ];
 }
@@ -7265,14 +8904,83 @@ const VERSO_10C = groups({
   ],
 });
 
-return { SIGMA_SCI, HINT_SCI, VERSO_11C, VERSO_10C };
+const SIGMA_15C = [['n', 'R2'], ['Σx', 'R3'], ['Σx²', 'R4'], ['Σy', 'R5'], ['Σy²', 'R6'], ['Σxy', 'R7']];
+
+const HINT_15C = 'Os exemplos usam a pilha RPN: digite o número e toque na função; use ENTER para separar dois números. Toque em Executar para ver as teclas sendo apertadas. Os exemplos desligam o modo complexo quando precisam e mudam o formato, as matrizes, os registradores e a memória de programa.';
+
+// Matriz 2 × 2 em A, com os elementos em ordem no modo USER (o último USER desliga o modo).
+const matrixA = (values) => `f chs 0 2 enter 2 f sin sqrt f chs 1 f rcl ${values.map((n) => `${n} sto sqrt`).join(' ')} f rcl`;
+
+function extras15(fix) {
+  const sum = `${fix} 2 enter 3 f tan 4 enter 5 f tan plus`;
+  const root = `${fix} g 4 8 5 chs sqrt`;
+  const phasors = `${fix} g 7 2 enter 65 f tan f 1 3 enter 40 f tan f 1 plus g 1`;
+  const system = `${fix} f chs 0 2 enter 2 f sin sqrt 2 enter 1 f sin exp f chs 1 f rcl 3.8 sto sqrt 7.2 sto sqrt 1.3 sto sqrt 0.9 chs sto sqrt 16.5 sto exp 22.1 chs sto exp f rcl f eex pow10 rcl chs exp rcl chs sqrt divide`;
+  const square = `${fix} ${matrixA(['4', '7', '2', '6'])} f eex exp rcl chs sqrt`;
+  return [
+    {
+      id: 'cplx', tag: 'C', title: 'Números complexos', note: 'f I junta as duas partes; f (i) mostra a imaginária; g CF 8 sai do modo complexo. Manual da HP-15C CE, p. 120 a 135.',
+      items: [
+        item('cplx-soma', 'Somar 2+3i e 4+5i', 'Digite a parte real, ENTER, a imaginária e f I. O visor mostra a parte real; f (i) mostra a imaginária.', [
+          v('Parte real', sum),
+          v('Parte imaginária', `${sum} f cos`),
+        ]),
+        item('cplx-raiz', 'Raiz de um número negativo', 'g SF 8 liga o modo complexo sem mexer na pilha; aí √−5 tem resposta.', [
+          v('Parte real', root),
+          v('Parte imaginária', `${root} f cos`),
+        ]),
+        item('cplx-fasor', 'Somar fasores', '2 ∠ 65° mais 3 ∠ 40°: converta cada um com f →R, some e volte com g →P.', [
+          v('Módulo', phasors),
+          v('Ângulo', `${phasors} f cos`),
+        ]),
+      ],
+    },
+    {
+      id: 'matriz', tag: '[A]', title: 'Matrizes', note: 'f DIM dimensiona (linhas, ENTER, colunas); f MATRIX 1 volta ao elemento 1,1; em USER, STO e RCL avançam sozinhos. Manual, p. 138 a 160.',
+      items: [
+        item('mat-sistema', 'Sistema de duas equações', '3,8x + 7,2y = 16,5 e 1,3x − 0,9y = −22,1. Coeficientes em A, constantes em B, resultado em C: RCL MATRIX B, RCL MATRIX A, ÷.', [
+          v('Resolver', system),
+          v('Valor de x', `${system} f chs 1 rcl pow10`),
+          v('Valor de y', `${system} f chs 1 f rcl rcl pow10 rcl pow10 f rcl`),
+        ]),
+        item('mat-inversa', 'Determinante e inversa', 'A = [4 7; 2 6]. f MATRIX 9 dá o determinante; 1/x grava a inversa na matriz resultado.', [
+          v('Determinante', `${square} f chs 9`),
+          v('Inversa: elemento 1,1', `${square} recip f chs 1 rcl exp`),
+        ]),
+      ],
+    },
+  ];
+}
+
+const VERSO_15C = groups({
+  fix: 'g 5 8 f 7 4', deg: 'g 7', clear: 'f gsb', toRad: 'f 3', toDeg: 'g 3', toRadKey: 'f →RAD', toDegKey: 'g →DEG', toHms: 'f 2', fromHms: 'g 2',
+  toPolar: 'g 1', mean: 'g 0', sdev: 'g dot', linReg: 'f sigma', estY: 'f dot', estX: null,
+  trigNote: 'Manual da HP-15C CE, p. 24 a 31.',
+  progNote: 'g P/R entra e sai do modo PRGM. f LBL marca o começo; f + letra executa. Manual, p. 66 a 117.',
+  extra: extras15,
+  lessons: (fix) => [
+    lesson('prog-area', 'Área do círculo', 'Programa A: eleva o raio ao quadrado e multiplica por π. Digite o raio e aperte f A.',
+      ['001- f LBL A', '002- g x²', '003- g π', '004- ×', '005- g RTN'],
+      `${fix} g rs f rdown f sst f sqrt g sqrt g eex times g gsb g rs`, [['Raio 7,5', 'g 5 8 7.5 f sqrt']]),
+    lesson('prog-soma', 'Soma de 1 a n com DSE', 'Programa B: guarda n em I e soma enquanto DSE desconta 1; quando I chega a zero, pula o GTO e termina.',
+      ['001- f LBL B', '002- STO I', '003- 0', '004- f LBL 1', '005- RCL I', '006- +', '007- f DSE I', '008- GTO 1', '009- g RTN'],
+      `${fix} g rs f rdown f sst f exp sto tan 0 f sst 1 rcl tan plus f 5 tan gto 1 g gsb g rs`,
+      [['Soma até 5', 'g 5 8 5 f exp'], ['Soma até 100', 'g 5 8 100 f exp']]),
+    lesson('prog-maior', 'Maior de dois números', 'Programa C: se x≤y for verdade, troca X com Y; assim o maior fica em X. Teste falso pula a linha seguinte.',
+      ['001- f LBL C', '002- g x≤y', '003- x≷y', '004- g RTN'],
+      `${fix} g rs f rdown f sst f pow10 g divide xy g gsb g rs`,
+      [['3 e 8', 'g 5 8 3 enter 8 f pow10'], ['9 e 4', 'g 5 8 9 enter 4 f pow10']]),
+  ],
+});
+
+return { SIGMA_SCI, HINT_SCI, VERSO_11C, VERSO_10C, SIGMA_15C, HINT_15C, VERSO_15C };
 })();
 
 const __m_verso_data = (() => {
 // Guia do verso: exemplos de uso (sequências de teclas) escritos para este app, em português.
 // `keys` usa os ids do motor (ver keymap.js); números entram dígito a dígito, com "." para a vírgula decimal.
 // `ready:false` = exemplo ainda sem função correspondente (aparece como "em breve"); na V2 todos estão prontos.
-const { VERSO_10C, VERSO_11C, SIGMA_SCI, HINT_SCI } = __m_verso_sci;
+const { VERSO_10C, VERSO_11C, VERSO_15C, SIGMA_SCI, SIGMA_15C, HINT_SCI, HINT_15C } = __m_verso_sci;
 
 const SIGMA_MAP = [
   ['n', 'R1'], ['Σx', 'R2'], ['Σx²', 'R3'], ['Σy', 'R4'], ['Σy²', 'R5'], ['Σxy', 'R6'],
@@ -7561,6 +9269,7 @@ const VERSO_BY_PROFILE = {
   '16c': { sections: VERSO_16C, sigma: [] },
   '10c': { sections: VERSO_10C, sigma: SIGMA_SCI, hint: HINT_SCI },
   '11c': { sections: VERSO_11C, sigma: SIGMA_SCI, hint: HINT_SCI },
+  '15c': { sections: VERSO_15C, sigma: SIGMA_15C, hint: HINT_15C },
   bs: { sections: VERSO_BS, sigma: [], hint: 'Conceitos para estudo. Os itens citados são dos programas detalhados da ANBIMA, versão 1.2 (2026).' },
 };
 

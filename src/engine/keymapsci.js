@@ -68,6 +68,28 @@ export const KEYS_11C = [
 ];
 export const KEY_BY_ID_11C = byId(KEYS_11C);
 
+// HP-15C: a mesma disposição da 11C, com SOLVE, ∫, matrizes e complexos (docs/referencia/hp15c.md, §1).
+const LAYERS_15C = {
+  sin: [['DIM', 'dim'], ['SIN⁻¹', 'asin']],
+  cos: [['(i)', 'showIm'], ['COS⁻¹', 'acos']],
+  tan: [['I', 'cplx'], ['TAN⁻¹', 'atan']],
+  chs: [['MATRIX', 'matrix'], ['ABS', 'abs']],
+  divide: [['SOLVE', 'solve'], ['x≤y', 'testLe']],
+  eex: [['RESULT', 'result'], ['π', 'pi']],
+  1: [['→R', 'toRect'], ['→P', 'toPolar']],
+  4: [['x≷', 'xch'], ['SF', 'sf']],
+  times: [['∫', 'integ'], ['x=0', 'testEq0']],
+  minus: [['Re≷Im', 'swapIm'], ['TEST', 'test']],
+  plus: [['Py,x', 'perm'], ['Cy,x', 'comb']],
+};
+export const KEYS_15C = KEYS_11C.map((key) => {
+  const change = LAYERS_15C[key.id];
+  if (!change) return key;
+  const [f, g] = change;
+  return { ...key, f: f[0], g: g[0], ops: { none: key.ops.none, f: f[1], g: g[1] } };
+});
+export const KEY_BY_ID_15C = byId(KEYS_15C);
+
 // HP-10C: só a tecla f (dourada, impressa acima); não há g, rótulos, sub-rotinas nem registrador I.
 export const KEYS_10C = [
   k('sqrt', '√x', 0, 0, ['x²', 'sq'], null),

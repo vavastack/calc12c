@@ -27,6 +27,7 @@ Modelo de precificação de opções europeias (Black–Scholes–Merton). Entra
 - Não tem números complexos, matrizes, SOLVE nem integração (isso é da 15C).
 
 ## HP-15C (V3.4, a maior)
+- **Estado no app:** parte 1 pronta (base, complexos e matrizes); faltam SOLVE e integração. Detalhes em `docs/referencia/hp15c.md`. A Collector's Edition (a seguida pelo app) tem 672 bytes e 99 registradores.
 - Até 448 linhas e até 66 registradores numerados, com programação avançada.
 - Quatro recursos que a 11C não tem: **números complexos** (pilha complexa, em que cada nível guarda parte real e imaginária), **matrizes** (até cinco, A–E, com 64 elementos no total: inversa, transposta, determinante, resolver AX = B), **SOLVE** (acha raízes de uma equação) e **integração numérica**.
 - Por isso é a mais pesada de implementar. Como estende a 11C, deve vir depois dela, e pode ser dividida em duas partes: complexos + SOLVE + integração, e depois matrizes.

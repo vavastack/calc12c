@@ -63,10 +63,13 @@ export function mountDrawer(ctx) {
     const texts = s.texts; // 16C e científicas já entregam os valores escritos no formato do visor
     const regName = (n) => (int ? (n >= 16 ? 'R.' + (n - 16).toString(16) : 'R' + n.toString(16)).toUpperCase() : n >= 10 ? 'R.' + (n - 10) : 'R' + n);
     const index = profile.kind === 'sci' && profile.labels ? cell('reg', 'data-reg="I"', 'I', texts.idx) : ''; // registrador I da 11C
+    // 15C: matrizes dimensionadas e a pilha imaginária do modo complexo
+    const matrices = (s.matrices ?? []).map((m) => cell('card', `data-mat="${m.name}"`, m.name + (m.lu ? ' LU' : ''), `${m.rows} × ${m.cols}`)).join('');
+    const imaginary = texts?.im ? '<div class="stack imag">' + STACK_REGS.map(([id, l]) => cell('stk', `data-im="${id}"`, l + ' · i', texts.im[id])).join('') + '</div>' : '';
     mem.innerHTML =
-      '<div class="cards">' + (!s.fin || int ? '' : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
+      '<div class="cards">' + (!s.fin || int ? matrices : FIN_CARDS.map(([id, l]) => cell('card', `data-fin="${id}"`, l, fmt(s.fin[id], s))).join('')) + '</div>' +
       '<div class="regs">' + index + s.regs.map((v, n) => cell('reg', `data-reg="${n}"`, regName(n), texts ? texts.regs[n] : fmt(v, s))).join('') + '</div>' +
-      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, texts ? texts[id] : fmt(s.stack[id], s))).join('') + '</div>';
+      '<div class="stack">' + STACK_REGS.map(([id, l]) => cell('stk', `data-stk="${id}"`, l, texts ? texts[id] : fmt(s.stack[id], s))).join('') + '</div>' + imaginary;
     tapeEl.innerHTML = '';
     s.tape.forEach((line, i) => {
       const li = document.createElement('li');
