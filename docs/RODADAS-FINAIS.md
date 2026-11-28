@@ -1,6 +1,6 @@
 # Rodadas finais — 4 sessões até 11/12/2026 (pedido do Wanderson em 26/11/2026)
 
-A V3.3 sai na sessão de 27/11. Depois dela, 4 sessões, segundas e quintas, às 10h.
+A V3.3 ficou pronta em 28/11 (publicação depende do OK dele). Depois dela, 4 sessões, segundas e quintas, às 10h.
 Os pesos são estimativa de esforço (18 no total).
 
 | Sessão | Entrega | Peso | Pronto quando |

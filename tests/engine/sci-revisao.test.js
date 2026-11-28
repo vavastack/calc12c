@@ -64,3 +64,31 @@ test('estado salvo adulterado é recusado', () => {
   recusa((o) => { o.prog = [['on']]; });
   recusa((o) => { o.tape = [{ keys: 'x', label: 'x', value: 'Infinity', text: 'x' }]; });
 });
+
+// Achados do Opus (28/11/2026)
+test('GTO pelo teclado descarta os retornos pendentes', () => {
+  const programa = 'pr lbl sqrt gsb 1 9 rtn lbl 1 rs rtn lbl exp 5 rtn pr';
+  const e = run(E11(), `${programa} labelA gto exp rs`);
+  assert.equal(e.state.stack.x, 5);
+  assert.deepEqual(e.ret, []);
+});
+
+test('STO com operação em .n ou em I não existe: não calcula nem digita', () => {
+  for (const seq of ['5 sto add dot 1', '5 sto add tan']) {
+    const e = run(E11(), seq);
+    assert.equal(disp(e), '5');
+    assert.equal(e.state.pending, null);
+    assert.equal(e.state.regs[11], 0);
+  }
+});
+
+test('modo USER: prefixo abandonado ainda roda o rótulo', () => {
+  const e = run(E11(), 'pr lbl sqrt 7 rtn pr user');
+  run(e, '4 sto sqrt');
+  assert.equal(e.state.stack.x, 7);
+});
+
+test('f D roda o rótulo D (operação labelD)', () => {
+  const e = run(E11(), 'pr lbl yx 4 rtn pr labelD');
+  assert.equal(e.state.stack.x, 4);
+});

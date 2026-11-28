@@ -283,13 +283,10 @@ export class EngineSci {
 
   _key(id) {
     const p = getProfile(this.profile);
-    // modo USER: nas 5 teclas de cima, a primária roda o rótulo e f + tecla faz a conta
-    if (this.user && LABEL_ROW.includes(id) && this.buf.length === 0) this.buf = ['gsb', id];
-    else if (this.user && LABEL_ROW.includes(id) && this.buf.length === 1 && this.buf[0] === 'f') this.buf = [id];
-    else this.buf.push(id);
+    this.buf = this._userKeys([...this.buf, id]);
     let r = parse(this.buf, p);
     while (r.state === 'restart') {
-      this.buf = r.keys;
+      this.buf = this._userKeys(r.keys);
       r = parse(this.buf, p);
     }
     if (r.state === 'more') {
@@ -300,6 +297,15 @@ export class EngineSci {
     if (r.state !== 'done') return;
     if (this.prgm) this._program(r);
     else this._execute(r);
+  }
+
+  // modo USER: nas 5 teclas de cima, a primária roda o rótulo e f + tecla faz a conta
+  _userKeys(keys) {
+    const last = keys[keys.length - 1];
+    if (!this.user || !LABEL_ROW.includes(last)) return keys;
+    if (keys.length === 1) return ['gsb', last];
+    if (keys.length === 2 && keys[0] === 'f') return [last];
+    return keys;
   }
 
   _execute(ins) {
@@ -385,6 +391,7 @@ export class EngineSci {
   _goLine(n) {
     if (n > this.prog.length) throw new CalcError(4);
     this.pc = n;
+    this.ret = [];
   }
 
   // Linha do rótulo, procurando para baixo a partir da posição atual e voltando ao topo.
@@ -417,7 +424,8 @@ export class EngineSci {
 
   _gto(a) {
     this.pc = this._target(a);
-    if (this.running && this.pc === 0) this.halt = true; // a linha 00 manda parar
+    if (!this.running) this.ret = []; // posicionar pelo teclado abandona as sub-rotinas pendentes
+    else if (this.pc === 0) this.halt = true; // a linha 00 manda parar
   }
 
   _gsb(a) {

@@ -9,6 +9,7 @@ const LABEL_KEYS = { sqrt: 'A', exp: 'B', pow10: 'C', yx: 'D', recip: 'E' };
 const REG_FN = { plus: 'add', minus: 'sub', times: 'mul', divide: 'div' };
 const HYP_KEYS = ['sin', 'cos', 'tan'];
 const isDigit = (id) => /^[0-9]$/.test(id);
+const DROP = 'drop';
 export const isPrefix = (id) => id === 'f' || id === 'g';
 
 // Cada leitor recebe as teclas que vêm depois da operação e devolve:
@@ -22,6 +23,11 @@ function regArg(op, rest, p) {
   if (isDigit(key)) return { fn, target: Number(key) };
   const indirect = p.keyById.get(key)?.ops.f;
   if (indirect === 'ind') return { fn, target: 'ind' };
+  // STO + − × ÷ em .n ou em I não existe: a sequência é descartada por inteiro, sem executar a tecla
+  if (fn && p.regCount > 10) {
+    if (indirect === 'idx') return DROP;
+    if (key === 'dot') return rest[i + 1] === undefined ? undefined : DROP;
+  }
   // aritmética direta só em R0-R9; RI não aceita aritmética (ficha §8)
   if (p.regCount > 10 && !fn && key === 'dot') {
     if (rest[i + 1] === undefined) return undefined;
@@ -98,6 +104,7 @@ export function parse(keys, p) {
     if (keys[i] === 'g') return { state: 'restart', keys: keys.slice(i) };
     rest.push(keys[i]);
     const arg = read(rest, p);
+    if (arg === DROP) return { state: 'cancel' };
     if (arg) return { state: 'done', op, arg, line: [...start, ...rest] };
     if (arg === null) return { state: 'restart', keys: keys.slice(keys[i - 1] === 'f' ? i - 1 : i) };
   }

@@ -15,15 +15,15 @@ Cinco modelos quase idênticos por fora, cada um com um público: HP-10C (cient�
 Modelo de precificação de opções europeias (Black–Scholes–Merton). Entradas: preço do ativo (S), preço de exercício (K), prazo (T), taxa livre de risco (r), volatilidade (σ) e, opcionalmente, dividendos (q). Saídas: prêmio da call e da put, mais as "gregas" (delta, gama, vega, teta, rô). Não tem teclado RPN: seria um perfil com formulário, no mesmo app. Pode incluir paridade put-call e volatilidade implícita como extras.
 
 ## HP-10C (V3.3)
-- Científica básica programável: 79 linhas de programa e até 10 registradores, que dividem a mesma memória (a memória começa com 9 linhas e os registradores do topo viram linhas de programa conforme o programa cresce).
-- Funções: trigonometria, logaritmos, estatística básica (Σ+), conversões polar/retangular, hora/graus.
-- Programação limitada: só desvios condicionais x≤y e x=0, sem subrotinas por rótulo avançadas.
-- No app: base comum com a 11C; quase tudo da 10C cabe na 11C.
+- Científica básica programável: 79 linhas de programa e até 10 registradores, que dividem a mesma memória (começa com 9 linhas; os registradores do topo viram linhas conforme o programa cresce).
+- Só tem a tecla f (não existe g). Funções: trigonometria, logaritmos, n!, estatística (média, desvio, regressão, ŷ,r e x̂,r), conversões polar/retangular e hora/graus.
+- Programação simples: bloco fixo preenchido com GTO 00, digitar substitui a linha, desvio por número de linha, testes x≤y e x=0, sem rótulos nem sub-rotinas.
+- No app: mesmo motor da 11C. Detalhes e páginas do manual em `docs/referencia/hp10c-11c.md`.
 
 ## HP-11C (V3.3)
-- Científica avançada para a época: 63 linhas permanentes e até 203 linhas; 20 registradores (+ registrador I) em memória compartilhada (cada registrador vale 7 linhas).
-- Programação de verdade: rótulos (A–E e 0–9), subrotinas, testes condicionais, laços com ISG/DSE, endereçamento indireto (registrador I).
-- Funções a mais que a 10C: hiperbólicas, fatorial/gama, gerador de números aleatórios, tecla de apagar dígito (backspace).
+- Científica avançada para a época: 63 linhas iniciais e até 203; 20 registradores (+ registrador I) em memória compartilhada (cada registrador vale 7 linhas).
+- Programação: rótulos (A–E e 0–9), sub-rotinas (4 níveis), oito testes, flags, laços ISG/DSE, endereçamento indireto, modo USER.
+- Funções a mais que a 10C: hiperbólicas, gama, Py,x e Cy,x, RAN#, ABS, RND, Δ% e tecla de apagar dígito.
 - Não tem números complexos, matrizes, SOLVE nem integração (isso é da 15C).
 
 ## HP-15C (V3.4, a maior)

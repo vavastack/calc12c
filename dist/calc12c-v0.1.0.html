@@ -1272,7 +1272,8 @@ class Stack {
     for (const k of ['x', 'y', 'z', 't', 'lastX']) if (!num(o[k])) throw new Error('pilha inválida');
     if (typeof o.entering !== 'boolean' || typeof o.liftEnabled !== 'boolean') throw new Error('pilha inválida');
     if (typeof o.mant !== 'string' || !/^-?[0-9.]*$/.test(o.mant)) throw new Error('pilha inválida');
-    if (o.exp !== null && !(o.exp && /^-?$/.test(o.exp.sign) && /^[0-9]{0,2}$/.test(o.exp.digits))) {
+    const text = (v, re) => typeof v === 'string' && re.test(v); // o teste sozinho aceitaria número
+    if (o.exp !== null && !(o.exp && text(o.exp.sign, /^-?$/) && text(o.exp.digits, /^[0-9]{0,2}$/))) {
       throw new Error('pilha inválida');
     }
     const s = new Stack();
@@ -5102,6 +5103,7 @@ const LABEL_KEYS = { sqrt: 'A', exp: 'B', pow10: 'C', yx: 'D', recip: 'E' };
 const REG_FN = { plus: 'add', minus: 'sub', times: 'mul', divide: 'div' };
 const HYP_KEYS = ['sin', 'cos', 'tan'];
 const isDigit = (id) => /^[0-9]$/.test(id);
+const DROP = 'drop';
 const isPrefix = (id) => id === 'f' || id === 'g';
 
 // Cada leitor recebe as teclas que vêm depois da operação e devolve:
@@ -5115,6 +5117,11 @@ function regArg(op, rest, p) {
   if (isDigit(key)) return { fn, target: Number(key) };
   const indirect = p.keyById.get(key)?.ops.f;
   if (indirect === 'ind') return { fn, target: 'ind' };
+  // STO + − × ÷ em .n ou em I não existe: a sequência é descartada por inteiro, sem executar a tecla
+  if (fn && p.regCount > 10) {
+    if (indirect === 'idx') return DROP;
+    if (key === 'dot') return rest[i + 1] === undefined ? undefined : DROP;
+  }
   // aritmética direta só em R0-R9; RI não aceita aritmética (ficha §8)
   if (p.regCount > 10 && !fn && key === 'dot') {
     if (rest[i + 1] === undefined) return undefined;
@@ -5191,6 +5198,7 @@ function parse(keys, p) {
     if (keys[i] === 'g') return { state: 'restart', keys: keys.slice(i) };
     rest.push(keys[i]);
     const arg = read(rest, p);
+    if (arg === DROP) return { state: 'cancel' };
     if (arg) return { state: 'done', op, arg, line: [...start, ...rest] };
     if (arg === null) return { state: 'restart', keys: keys.slice(keys[i - 1] === 'f' ? i - 1 : i) };
   }
@@ -5208,7 +5216,7 @@ const programmable = (ins) => !NOT_PROGRAMMABLE.has(ins.op) && ins.arg?.goto ===
 
 // Linha válida em um estado salvo: teclas do modelo, instrução completa, programável e escrita sem prefixo sobrando.
 function validLine(line, p) {
-  if (!Array.isArray(line) || line.length === 0 || !line.every((k) => typeof k === 'string' && p.keyById.has(k))) return false;
+  if (!Array.isArray(line) || line.length === 0 || !line.every((k) => typeof k === 'string' && k !== 'on' && p.keyById.has(k))) return false;
   const r = parse(line, p);
   return r.state === 'done' && programmable(r) && r.line.join(' ') === line.join(' ');
 }
@@ -5315,6 +5323,12 @@ const ENTRY_OPS = /^(d[0-9]|dot|eex|chs|bsp)$/; // não encerram a digitação p
 const bad = () => new Error('estado salvo inválido');
 const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= OVERFLOW;
 
+// n·Σx² − (Σx)² (e o de y) não pode ser negativo; a folga absorve o resíduo da conta em ponto flutuante.
+function checkRadicands([n, sx, sxx, sy, syy]) {
+  const negative = (s, ss) => n * ss - s * s < -1e-9 * Math.max(Math.abs(n * ss), s * s);
+  if (negative(sx, sxx) || negative(sy, syy)) throw new CalcError(2);
+}
+
 // ---------- tabelas de operações ----------
 // Cada função recebe o motor e o argumento. Quem está em TAPE também vai para a fita.
 const unary = (fn) => (e) => e.stack.applyUnary((x) => e._fin(fn(x, e)));
@@ -5362,7 +5376,7 @@ const MATH = {
   sigmaPlus: (e) => e._sigma(1),
   sigmaMinus: (e) => e._sigma(-1),
   mean: (e) => { const m = means(e._statRegs()); e._two(m.x, m.y); },
-  sdev: (e) => { const s = deviations(e._statRegs()); e._two(s.x, s.y); },
+  sdev: (e) => { const r = e._statRegs(); checkRadicands(r); const s = deviations(r); e._two(s.x, s.y); },
   linReg: (e) => { const g = regression(e._statRegs()); e._two(g.A, g.B); }, // X = intercepto, Y = inclinação
   estY: (e) => e._estimate((g, x) => g.A + g.B * x),
   estX: (e) => e._estimate((g, y) => (g.B === 0 ? (() => { throw new CalcError(2); })() : (y - g.A) / g.B)),
@@ -5570,13 +5584,10 @@ class EngineSci {
 
   _key(id) {
     const p = getProfile(this.profile);
-    // modo USER: nas 5 teclas de cima, a primária roda o rótulo e f + tecla faz a conta
-    if (this.user && LABEL_ROW.includes(id) && this.buf.length === 0) this.buf = ['gsb', id];
-    else if (this.user && LABEL_ROW.includes(id) && this.buf.length === 1 && this.buf[0] === 'f') this.buf = [id];
-    else this.buf.push(id);
+    this.buf = this._userKeys([...this.buf, id]);
     let r = parse(this.buf, p);
     while (r.state === 'restart') {
-      this.buf = r.keys;
+      this.buf = this._userKeys(r.keys);
       r = parse(this.buf, p);
     }
     if (r.state === 'more') {
@@ -5587,6 +5598,15 @@ class EngineSci {
     if (r.state !== 'done') return;
     if (this.prgm) this._program(r);
     else this._execute(r);
+  }
+
+  // modo USER: nas 5 teclas de cima, a primária roda o rótulo e f + tecla faz a conta
+  _userKeys(keys) {
+    const last = keys[keys.length - 1];
+    if (!this.user || !LABEL_ROW.includes(last)) return keys;
+    if (keys.length === 1) return ['gsb', last];
+    if (keys.length === 2 && keys[0] === 'f') return [last];
+    return keys;
   }
 
   _execute(ins) {
@@ -5622,6 +5642,7 @@ class EngineSci {
       case 'bsp': // só a 11C apaga linhas
         if (getProfile(this.profile).editMode === 'insert' && this.pc > 0) {
           this.prog.splice(--this.pc, 1);
+          this.ret = [];
           this._shrink();
         }
         break;
@@ -5658,6 +5679,7 @@ class EngineSci {
       this.prog[this.pc] = stored;
     }
     this.pc++;
+    this.ret = [];
     this._shrink();
   }
 
@@ -5670,6 +5692,7 @@ class EngineSci {
   _goLine(n) {
     if (n > this.prog.length) throw new CalcError(4);
     this.pc = n;
+    this.ret = [];
   }
 
   // Linha do rótulo, procurando para baixo a partir da posição atual e voltando ao topo.
@@ -5693,15 +5716,17 @@ class EngineSci {
       return line;
     }
     if (!a.indirect) return this._findLabel(a.label);
-    const n = Math.trunc(Math.abs(this.idx));
-    if (this.idx < 0) return this._target({ line: n });
+    const t = Math.trunc(this.idx);
+    if (t < 0) return this._target({ line: -t });
+    const n = Math.abs(t);
     if (n > 14) throw new CalcError(4);
     return this._findLabel(n < 10 ? String(n) : LABELS[n - 10]);
   }
 
   _gto(a) {
     this.pc = this._target(a);
-    if (this.running && this.pc === 0) this.halt = true; // a linha 00 manda parar
+    if (!this.running) this.ret = []; // posicionar pelo teclado abandona as sub-rotinas pendentes
+    else if (this.pc === 0) this.halt = true; // a linha 00 manda parar
   }
 
   _gsb(a) {
@@ -5724,6 +5749,11 @@ class EngineSci {
       this.ret = [];
       if (this.running) this.halt = true;
     }
+  }
+
+  _endOfMemory() {
+    this._commit();
+    this._rtn();
   }
 
   // Executa a linha `n`; a próxima passa a ser n + 1 (a instrução pode mudar isso).
@@ -5751,13 +5781,13 @@ class EngineSci {
     this.pc = Math.max(this.pc, 1);
     try {
       for (let steps = 0; !this.halt && steps < MAX_RUN; steps++) {
-        if (this.pc > this.prog.length) this._rtn();
+        if (this.pc > this.prog.length) this._endOfMemory();
         else this._line(this.pc);
       }
       if (this.pc > this.prog.length) this.pc = 0;
     } finally {
       this.running = false;
-      this.stack.commit(); // o fim do programa encerra a digitação
+      this._commit(); // o fim do programa encerra a digitação
     }
   }
 
@@ -5774,7 +5804,7 @@ class EngineSci {
     this.halt = false;
     try {
       this._line(n);
-      if (this.pc > this.prog.length) this.pc = 0;
+      if (this.pc > this.prog.length) this._endOfMemory();
     } finally {
       this.running = false;
       this.stepEntry = this.stack.entering;
@@ -5805,6 +5835,7 @@ class EngineSci {
     if (!this.stack.entering) return;
     if (!this.running) this.tokens.push(formatEntry(this.stack.entryText(), this.locale));
     this.stack.commit();
+    this.stack.x = clampResult(this.stack.x).value; // a mantissa com EEX pode passar dos limites
   }
 
   _record(ins) {
@@ -6028,7 +6059,8 @@ class EngineSci {
     if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean') throw bad();
     const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
     if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse(o.buf, p).state !== 'more')) throw bad();
-    if (!Array.isArray(o.tape) || !Array.isArray(o.tokens)) throw bad();
+    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value));
+    if (!Array.isArray(o.tape) || !o.tape.every(line) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 2 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
     if (!Array.isArray(o.prog) || !validSize(o.prog.length, p) || !o.prog.every((l) => validLine(l, p))) throw bad();
@@ -6043,7 +6075,7 @@ class EngineSci {
       user: o.user,
       buf: [...o.buf],
       error: o.error && Number.isInteger(o.error.code) ? { code: o.error.code, message: String(o.error.message) } : null,
-      tape: o.tape.filter((r) => r && typeof r.keys === 'string' && typeof r.text === 'string').map((r) => ({ keys: r.keys, label: String(r.label), value: String(r.value), text: r.text })),
+      tape: o.tape.map((r) => ({ keys: r.keys, label: r.label, value: r.value, text: r.text })),
       tokens: o.tokens.map(String),
       flags: [...o.flags],
       seed: o.seed,
@@ -7138,7 +7170,7 @@ const __m_verso_sci = (() => {
 
 const SIGMA_SCI = [['n', 'R0'], ['Σx', 'R1'], ['Σx²', 'R2'], ['Σy', 'R3'], ['Σy²', 'R4'], ['Σxy', 'R5']];
 
-const HINT_SCI = 'Os exemplos usam a pilha RPN: digite o número, ENTER, e depois a função. Toque em Executar para ver as teclas sendo apertadas. Os exemplos mudam o formato, os registradores de estatística e a memória de programa.';
+const HINT_SCI = 'Os exemplos usam a pilha RPN: digite o número e toque na função; use ENTER para separar dois números. Toque em Executar para ver as teclas sendo apertadas. Os exemplos mudam o formato, os registradores de estatística e a memória de programa.';
 
 const item = (id, title, text, variants, extra = {}) => ({ id, title, text, ready: true, variants, ...extra });
 const v = (label, keys, pre) => ({ label, keys, ...(pre ? { pre } : {}) });
