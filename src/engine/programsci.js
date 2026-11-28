@@ -115,7 +115,7 @@ export const programmable = (ins) => !NOT_PROGRAMMABLE.has(ins.op) && ins.arg?.g
 
 // Linha válida em um estado salvo: teclas do modelo, instrução completa, programável e escrita sem prefixo sobrando.
 export function validLine(line, p) {
-  if (!Array.isArray(line) || line.length === 0 || !line.every((k) => typeof k === 'string' && p.keyById.has(k))) return false;
+  if (!Array.isArray(line) || line.length === 0 || !line.every((k) => typeof k === 'string' && k !== 'on' && p.keyById.has(k))) return false;
   const r = parse(line, p);
   return r.state === 'done' && programmable(r) && r.line.join(' ') === line.join(' ');
 }

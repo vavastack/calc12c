@@ -22,6 +22,12 @@ const ENTRY_OPS = /^(d[0-9]|dot|eex|chs|bsp)$/; // não encerram a digitação p
 const bad = () => new Error('estado salvo inválido');
 const num = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= OVERFLOW;
 
+// n·Σx² − (Σx)² (e o de y) não pode ser negativo; a folga absorve o resíduo da conta em ponto flutuante.
+function checkRadicands([n, sx, sxx, sy, syy]) {
+  const negative = (s, ss) => n * ss - s * s < -1e-9 * Math.max(Math.abs(n * ss), s * s);
+  if (negative(sx, sxx) || negative(sy, syy)) throw new CalcError(2);
+}
+
 // ---------- tabelas de operações ----------
 // Cada função recebe o motor e o argumento. Quem está em TAPE também vai para a fita.
 const unary = (fn) => (e) => e.stack.applyUnary((x) => e._fin(fn(x, e)));
@@ -69,7 +75,7 @@ const MATH = {
   sigmaPlus: (e) => e._sigma(1),
   sigmaMinus: (e) => e._sigma(-1),
   mean: (e) => { const m = means(e._statRegs()); e._two(m.x, m.y); },
-  sdev: (e) => { const s = deviations(e._statRegs()); e._two(s.x, s.y); },
+  sdev: (e) => { const r = e._statRegs(); checkRadicands(r); const s = deviations(r); e._two(s.x, s.y); },
   linReg: (e) => { const g = regression(e._statRegs()); e._two(g.A, g.B); }, // X = intercepto, Y = inclinação
   estY: (e) => e._estimate((g, x) => g.A + g.B * x),
   estX: (e) => e._estimate((g, y) => (g.B === 0 ? (() => { throw new CalcError(2); })() : (y - g.A) / g.B)),
@@ -329,6 +335,7 @@ export class EngineSci {
       case 'bsp': // só a 11C apaga linhas
         if (getProfile(this.profile).editMode === 'insert' && this.pc > 0) {
           this.prog.splice(--this.pc, 1);
+          this.ret = [];
           this._shrink();
         }
         break;
@@ -365,6 +372,7 @@ export class EngineSci {
       this.prog[this.pc] = stored;
     }
     this.pc++;
+    this.ret = [];
     this._shrink();
   }
 
@@ -400,8 +408,9 @@ export class EngineSci {
       return line;
     }
     if (!a.indirect) return this._findLabel(a.label);
-    const n = Math.trunc(Math.abs(this.idx));
-    if (this.idx < 0) return this._target({ line: n });
+    const t = Math.trunc(this.idx);
+    if (t < 0) return this._target({ line: -t });
+    const n = Math.abs(t);
     if (n > 14) throw new CalcError(4);
     return this._findLabel(n < 10 ? String(n) : LABELS[n - 10]);
   }
@@ -433,6 +442,11 @@ export class EngineSci {
     }
   }
 
+  _endOfMemory() {
+    this._commit();
+    this._rtn();
+  }
+
   // Executa a linha `n`; a próxima passa a ser n + 1 (a instrução pode mudar isso).
   // Erro ou estouro deixam a calculadora na linha n.
   _line(n) {
@@ -458,13 +472,13 @@ export class EngineSci {
     this.pc = Math.max(this.pc, 1);
     try {
       for (let steps = 0; !this.halt && steps < MAX_RUN; steps++) {
-        if (this.pc > this.prog.length) this._rtn();
+        if (this.pc > this.prog.length) this._endOfMemory();
         else this._line(this.pc);
       }
       if (this.pc > this.prog.length) this.pc = 0;
     } finally {
       this.running = false;
-      this.stack.commit(); // o fim do programa encerra a digitação
+      this._commit(); // o fim do programa encerra a digitação
     }
   }
 
@@ -481,7 +495,7 @@ export class EngineSci {
     this.halt = false;
     try {
       this._line(n);
-      if (this.pc > this.prog.length) this.pc = 0;
+      if (this.pc > this.prog.length) this._endOfMemory();
     } finally {
       this.running = false;
       this.stepEntry = this.stack.entering;
@@ -512,6 +526,7 @@ export class EngineSci {
     if (!this.stack.entering) return;
     if (!this.running) this.tokens.push(formatEntry(this.stack.entryText(), this.locale));
     this.stack.commit();
+    this.stack.x = clampResult(this.stack.x).value; // a mantissa com EEX pode passar dos limites
   }
 
   _record(ins) {
@@ -735,7 +750,8 @@ export class EngineSci {
     if (!['deg', 'rad', 'grd'].includes(o.angle) || typeof o.user !== 'boolean' || typeof o.prgm !== 'boolean') throw bad();
     const keys = (l) => Array.isArray(l) && l.every((k) => typeof k === 'string' && p.keyById.has(k));
     if (!keys(o.buf) || o.buf.length > MAX_BUF || (o.buf.length && parse(o.buf, p).state !== 'more')) throw bad();
-    if (!Array.isArray(o.tape) || !Array.isArray(o.tokens)) throw bad();
+    const line = (r) => r && ['keys', 'label', 'text'].every((k) => typeof r[k] === 'string') && typeof r.value === 'string' && num(Number(r.value));
+    if (!Array.isArray(o.tape) || !o.tape.every(line) || !Array.isArray(o.tokens)) throw bad();
     if (!Array.isArray(o.flags) || o.flags.length !== 2 || !o.flags.every((f) => typeof f === 'boolean')) throw bad();
     if (typeof o.seed !== 'number' || !(o.seed >= 0 && o.seed < 1)) throw bad();
     if (!Array.isArray(o.prog) || !validSize(o.prog.length, p) || !o.prog.every((l) => validLine(l, p))) throw bad();
@@ -750,7 +766,7 @@ export class EngineSci {
       user: o.user,
       buf: [...o.buf],
       error: o.error && Number.isInteger(o.error.code) ? { code: o.error.code, message: String(o.error.message) } : null,
-      tape: o.tape.filter((r) => r && typeof r.keys === 'string' && typeof r.text === 'string').map((r) => ({ keys: r.keys, label: String(r.label), value: String(r.value), text: r.text })),
+      tape: o.tape.map((r) => ({ keys: r.keys, label: r.label, value: r.value, text: r.text })),
       tokens: o.tokens.map(String),
       flags: [...o.flags],
       seed: o.seed,

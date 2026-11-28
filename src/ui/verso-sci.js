@@ -4,7 +4,7 @@
 
 export const SIGMA_SCI = [['n', 'R0'], ['Σx', 'R1'], ['Σx²', 'R2'], ['Σy', 'R3'], ['Σy²', 'R4'], ['Σxy', 'R5']];
 
-export const HINT_SCI = 'Os exemplos usam a pilha RPN: digite o número, ENTER, e depois a função. Toque em Executar para ver as teclas sendo apertadas. Os exemplos mudam o formato, os registradores de estatística e a memória de programa.';
+export const HINT_SCI = 'Os exemplos usam a pilha RPN: digite o número e toque na função; use ENTER para separar dois números. Toque em Executar para ver as teclas sendo apertadas. Os exemplos mudam o formato, os registradores de estatística e a memória de programa.';
 
 const item = (id, title, text, variants, extra = {}) => ({ id, title, text, ready: true, variants, ...extra });
 const v = (label, keys, pre) => ({ label, keys, ...(pre ? { pre } : {}) });

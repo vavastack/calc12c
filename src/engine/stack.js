@@ -213,7 +213,8 @@ export class Stack {
     for (const k of ['x', 'y', 'z', 't', 'lastX']) if (!num(o[k])) throw new Error('pilha inválida');
     if (typeof o.entering !== 'boolean' || typeof o.liftEnabled !== 'boolean') throw new Error('pilha inválida');
     if (typeof o.mant !== 'string' || !/^-?[0-9.]*$/.test(o.mant)) throw new Error('pilha inválida');
-    if (o.exp !== null && !(o.exp && /^-?$/.test(o.exp.sign) && /^[0-9]{0,2}$/.test(o.exp.digits))) {
+    const text = (v, re) => typeof v === 'string' && re.test(v); // o teste sozinho aceitaria número
+    if (o.exp !== null && !(o.exp && text(o.exp.sign, /^-?$/) && text(o.exp.digits, /^[0-9]{0,2}$/))) {
       throw new Error('pilha inválida');
     }
     const s = new Stack();
