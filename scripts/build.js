@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { writeManual } from './gerar-manual.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const UI = ROOT + 'src/ui/';
@@ -12,6 +13,8 @@ const version = JSON.parse(readFileSync(ROOT + 'package.json', 'utf8')).version;
 const name = `calc12c-v${version}.html`;
 // no Windows o git entrega CRLF: normaliza para o arquivo sair igual (e menor) em qualquer sistema
 const read = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+
+writeManual(); // o manual do app sai sempre do texto atual de docs/MANUAL-CURTO.md
 
 // ---- junta os módulos ES num só script (sem bundler) ----
 const IMPORT = /^import\s+\{([^}]+)\}\s+from\s+'([^']+)';?[ \t]*$/gm;

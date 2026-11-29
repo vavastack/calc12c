@@ -544,6 +544,22 @@ html:not([data-theme^="moderno"]) .display { border: 4px solid transparent;
   .calc[data-kind="form"] .settings { left: 10px; }
 }
 
+/* manual dentro do app (mesma folha do verso) */
+.manual[hidden] { display: none; }
+.manual { position: absolute; inset: 0; z-index: 9; overflow: auto; padding: calc(var(--pt) + 8px) calc(var(--pr) + 6px) calc(var(--pb) + 8px) calc(var(--pl) + 6px);
+  background: var(--body-solid); color: var(--key-text); display: grid; gap: 8px; align-content: start; }
+.m-head { display: flex; justify-content: space-between; align-items: center; }
+.m-title { font-size: 15px; font-weight: 700; color: var(--brand); letter-spacing: .03em; }
+.m-close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--key-border); background: var(--key-flat); color: inherit; font-size: 12px; padding: 0; }
+.manual .m-body { display: grid; gap: 8px; align-content: start; font-size: 13px; line-height: 1.45; user-select: text; }
+.manual h3, .manual h4, .manual h5 { margin: 8px 0 0; color: var(--brand); }
+.manual h3 { font-size: 15px; } .manual h4 { font-size: 14px; } .manual h5 { font-size: 13px; }
+.manual p, .manual ul { margin: 0; }
+.manual ul { padding-left: 18px; }
+.manual .m-table { overflow-x: auto; }
+.manual table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.manual th, .manual td { border-bottom: 1px solid var(--key-border); padding: 4px 6px; text-align: left; vertical-align: top; }
+
 </style>
 </head>
 <body>
@@ -885,6 +901,8 @@ registerProfile({
   brackets: BRACKETS_12C,
   themes: ['retro', 'moderno'],
   defaultTheme: 'retro',
+  regCount: 20, // R0-R9 e R.0-R.9, que dividem a memória com o programa
+  sharedMemory: true,
 });
 
 // HP 12C Platinum: RPN e ALG, placa prateada, título "Platinum" com "12c" embaixo.
@@ -2241,6 +2259,7 @@ class Engine {
     this.stoOp = null; // operador de STO aritmético em andamento
     this.gtoDigits = ''; // dígitos de GTO em andamento
     this.running = false;
+    this.paused = false; // programa parado num PSE, esperando resume()
     this.pauses = []; // resultados mostrados por PSE durante a última execução
     this.dmy = false; // indicador D.MY: datas no formato dia-mês-ano
     this.dateText = null; // resultado de g DATE exibido como "11,09,2004 6" até a próxima tecla
@@ -2294,6 +2313,10 @@ class Engine {
   press(id) {
     const key = this.keyById.get(id);
     if (!key) throw new Error('tecla desconhecida: ' + id);
+    if (this.paused) { // uma tecla durante o PSE interrompe o programa e não é executada
+      this.paused = false;
+      return;
+    }
     if (id !== 'f' && id !== 'g') this.dateText = null;
     if (this.error) {
       // Qualquer tecla limpa o erro e não é executada (como na HP).
@@ -2319,13 +2342,28 @@ class Engine {
       this._dispatch(key);
       if (prof.undo) this.undoSnap = snap;
     } catch (e) {
-      if (!(e instanceof CalcError)) throw e;
-      this.undoSnap = null;
-      this.error = { code: e.code, message: e.message };
-      this.alg.clearPending(); // um erro cancela as operações pendentes do ALG
-      this.shift = null;
-      this.pending = null;
-      this.tokens = [];
+      this._fail(e);
+    }
+  }
+
+  _fail(e) {
+    if (!(e instanceof CalcError)) throw e;
+    this.undoSnap = null;
+    this.error = { code: e.code, message: e.message };
+    this.alg.clearPending(); // um erro cancela as operações pendentes do ALG
+    this.shift = null;
+    this.pending = null;
+    this.tokens = [];
+  }
+
+  // Continua o programa depois do tempo do PSE (só quando a tela pede pausas de verdade: `interactive`).
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    try {
+      this._run();
+    } catch (e) {
+      this._fail(e);
     }
   }
 
@@ -2367,6 +2405,10 @@ class Engine {
 
   // ⌫ (só no teclado do PC): apaga o último dígito; limpa erro ou prefixo pendente.
   backspace() {
+    if (this.paused) {
+      this.paused = false;
+      return;
+    }
     if (this.error) {
       this.error = null;
       this.shift = null;
@@ -2804,7 +2846,18 @@ class Engine {
     this.pc = nn;
   }
 
+  // Registradores disponíveis: na clássica, depois de 8 linhas cada grupo de 7 linhas toma um (de R.9 para baixo).
+  _regLimit() {
+    if (!getProfile(this.profile).sharedMemory) return this.regs.size;
+    return Math.max(0, this.regs.size - Math.ceil(Math.max(0, this.prog.length - 8) / 7));
+  }
+
+  _checkReg(n) {
+    if (n >= this._regLimit()) throw new CalcError(6);
+  }
+
   _stoArith(opId, n) {
+    this._checkReg(n);
     const x = this.stack.x;
     const cur = this.regs.recall(n);
     const v = { plus: cur + x, minus: cur - x, times: cur * x, divide: cur / x }[opId];
@@ -2819,6 +2872,7 @@ class Engine {
     while (this.prog.length < this.pc) this.prog.push(null);
     this.prog[this.pc] = line;
     this.pc += 1;
+    for (let n = this._regLimit(); n < this.regs.size; n++) this.regs.store(n, 0); // o registrador tomado perde o valor
   }
 
   // Tecla pressionada no modo de programação: é gravada em vez de executada.
@@ -2885,8 +2939,11 @@ class Engine {
     const { s, id } = line;
     if (id === 'rs' && s === null) return 'halt';
     if (id === 'rs' && s === 'g') {
+      this.stack.commit(); // o PSE encerra a digitação
       this.pauses.push(this._fmt(this.stack.x)); // PSE
-      return null;
+      if (!this.interactive || !this.running) return null;
+      this.paused = true;
+      return 'halt';
     }
     if (s === 'g' && id === 'rdown') {
       const nn = Number(line.arg);
@@ -2946,6 +3003,7 @@ class Engine {
     s.commit();
     this.running = true;
     this.pauses = [];
+    this.paused = false;
     try {
       for (let n = 0; n < maxSteps; n++) if (this._step() === 'halt') break;
     } finally {
@@ -2953,7 +3011,7 @@ class Engine {
       this.tokens = [];
     }
     this.dateText = null;
-    this._record('R/S');
+    if (!this.paused) this._record('R/S');
   }
 
   // SST no modo de execução: executa só a próxima linha.
@@ -2965,6 +3023,7 @@ class Engine {
       this._step();
     } finally {
       this.running = false;
+      this.paused = false;
       this.tokens = [];
     }
   }
@@ -3001,6 +3060,7 @@ class Engine {
   _stat(op) {
     const s = this.stack;
     s.commit();
+    this._checkReg(6); // a estatística usa R1 a R6
     const r = [1, 2, 3, 4, 5, 6].map((n) => this.regs.recall(n));
     const save = (v) => v.forEach((x, k) => this.regs.store(k + 1, x));
     const push2 = (top, below) => {
@@ -3063,6 +3123,7 @@ class Engine {
       else this._gotoLine(Number(this.gtoDigits));
     } else if (isDigit(id)) {
       const n = Number(id) + (dotted ? 10 : 0);
+      this._checkReg(n);
       if (mode === 'sto') {
         s.commit();
         this.regs.store(n, s.x);
@@ -3188,6 +3249,7 @@ class Engine {
     o.regs.forEach((v, n) => n < e.regs.size && e.regs.store(n, v)); // estados de 10 registradores abrem na Platinum com 20
     if (o.cf) e.cf = CashFlows.fromJSON(o.cf, def.maxFlows);
     e.amortFresh = o.amortFresh !== false;
+    const clearTaken = () => { for (let n = e._regLimit(); n < e.regs.size; n++) e.regs.store(n, 0); };
     e.fin = { n: o.fin.n, i: o.fin.i, pv: o.fin.pv, pmt: o.fin.pmt, fv: o.fin.fv };
     Object.assign(e, {
       begin: o.begin, compound: o.compound === true, dmy: o.dmy === true, prgm: o.prgm === true, prog: Array.isArray(o.prog) ? o.prog : [], pc: Number.isInteger(o.pc) && o.pc >= 0 && o.pc <= def.maxLines ? o.pc : 0, shift: o.shift, pending: o.pending, justStored: o.justStored, decimals: o.decimals,
@@ -3195,6 +3257,7 @@ class Engine {
       tape: o.tape.map((l) => ({ keys: l.keys, label: l.label, value: l.value, text: l.text })),
       tokens: [...o.tokens],
     });
+    clearTaken(); // registrador que o programa já tinha tomado não guarda valor
     return e;
   }
 }
@@ -3544,6 +3607,7 @@ class Engine16 {
     this.running = false;
     this.halt = false;
     this.pauses = [];
+    this.paused = false; // programa parado num PSE, esperando resume()
     this.gbuf = ''; // dígitos de GTO . nnn
     this.fmode = null; // null = inteiro; 0..9 casas ou 'sci' = decimal (f FLOAT)
     this.fst = { x: 0, y: 0, z: 0, t: 0, l: 0 };
@@ -3616,6 +3680,10 @@ class Engine16 {
 
   // ⌫ do teclado do PC
   backspace() {
+    if (this.paused) {
+      this.paused = false;
+      return;
+    }
     if (this.error) {
       this.error = null;
       this.shift = null;
@@ -3631,6 +3699,10 @@ class Engine16 {
   press(id) {
     const key = this.keyById.get(id);
     if (!key) throw new Error('tecla desconhecida: ' + id);
+    if (this.paused) { // uma tecla durante o PSE interrompe o programa e não é executada
+      this.paused = false;
+      return;
+    }
     if (id !== 'f' && id !== 'g') this.temp = null;
     if (this.error) {
       this.error = null;
@@ -3647,14 +3719,29 @@ class Engine16 {
       if (this.prgm && this.pending !== 'gtodot') this._recordPress(id);
       else this._pressRaw(id);
     } catch (e) {
-      if (!(e instanceof CalcError)) throw e;
-      this.error = { code: e.code, message: e.message };
-      this.shift = null;
-      this.pending = null;
-      this.entry = null;
-      this.tokens = [];
-      this.rec = [];
-      this.running = false;
+      this._fail(e);
+    }
+  }
+
+  _fail(e) {
+    if (!(e instanceof CalcError)) throw e;
+    this.error = { code: e.code, message: e.message };
+    this.shift = null;
+    this.pending = null;
+    this.entry = null;
+    this.tokens = [];
+    this.rec = [];
+    this.running = false;
+  }
+
+  // Continua o programa depois do tempo do PSE.
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    try {
+      this._run();
+    } catch (e) {
+      this._fail(e);
     }
   }
 
@@ -3713,6 +3800,7 @@ class Engine16 {
   _run() {
     this.running = true;
     this.halt = false;
+    this.paused = false;
     let steps = 0;
     try {
       while (!this.halt && this.pc < this.prog.length && ++steps <= MAX_RUN) this._execLine(this.prog[this.pc++]);
@@ -3730,6 +3818,7 @@ class Engine16 {
       this._execLine(this.prog[this.pc++]);
       if (this.pc >= this.prog.length) this.pc = 0;
     } finally {
+      this.paused = false;
       this.running = false;
     }
   }
@@ -3807,7 +3896,12 @@ class Engine16 {
     }
     if (id === 'rs') { this._commit(); this.prgm = true; this.rec = []; return true; }
     if (id === 'sst') { this.pc = Math.max(this.pc - 1, 0); return true; }
-    if (id === 'xy') { this.pauses.push(1000); return true; }
+    if (id === 'xy') { // PSE: mostra X
+      this._commit();
+      this.pauses.push(this._display());
+      if (this.interactive && this.running) this.paused = this.halt = true;
+      return true;
+    }
     if (TEST_KEYS.includes(id)) {
       this._commit();
       if (this.fmode !== null) {
@@ -5571,7 +5665,12 @@ const SCI_OPS = {
   rs: (e) => { if (e.running) e.halt = true; else e._run(); },
   sst: (e) => e._step(),
   bst: (e) => { e.pc = e.pc > 0 ? e.pc - 1 : e.prog.length; },
-  pse: (e) => { if (e.running) e._pause(e._text(e.stack.x)); },
+  pse: (e) => {
+    if (!e.running) return;
+    e._pause(e._text(e.stack.x));
+    // na tela o programa para aqui e segue com resume(); dentro de SOLVE ou ∫ não há como suspender
+    if (e.interactive && !e.active?.length) e.paused = e.halt = true;
+  },
   pr: (e) => { e.prgm = true; },
   clearPrgm: (e) => { e.pc = 0; e.ret = []; }, // em RUN só volta à linha 000
   testLe: (e) => e._test(e.stack.x <= e.stack.y),
@@ -5620,6 +5719,7 @@ class EngineSci {
     this.flags = [false, false];
     this.seed = 0;
     this.pauses = [];
+    this.paused = false; // programa parado num PSE, esperando resume()
     this.running = false;
     this.halt = false;
     this.overflowed = false;
@@ -5726,7 +5826,20 @@ class EngineSci {
   }
 
   // ⌫ do teclado do PC
+  // Tecla durante o PSE: o programa para onde está.
+  _stopPause() {
+    this.paused = false;
+    if (this.pc > this.prog.length) {
+      this.pc = 0;
+      this.ret = [];
+    }
+  }
+
   backspace() {
+    if (this.paused) {
+      this._stopPause();
+      return;
+    }
     this.temp = null;
     this.buf = [];
     if (this.error) {
@@ -5746,6 +5859,10 @@ class EngineSci {
   press(id) {
     if (!this.keyById.has(id)) throw new Error('tecla desconhecida: ' + id);
     if (id === 'on') return; // a tecla ON é da interface
+    if (this.paused) { // uma tecla durante o PSE interrompe o programa e não é executada
+      this._stopPause();
+      return;
+    }
     this.temp = null;
     if (this.error) {
       this.error = null;
@@ -5753,6 +5870,12 @@ class EngineSci {
       return;
     }
     this._guard(() => this._key(id));
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this._guard(() => this._run());
   }
 
   _guard(fn) {
@@ -5962,13 +6085,15 @@ class EngineSci {
     if (!this.prog.length) return;
     this.running = true;
     this.halt = false;
+    this.paused = false;
     this.pc = Math.max(this.pc, 1);
     try {
       for (let steps = 0; !this.halt && steps < MAX_RUN; steps++) {
         if (this.pc > this.prog.length) this._endOfMemory();
         else this._line(this.pc);
       }
-      if (this.pc > this.prog.length) this.pc = 0;
+      // parado num PSE na última linha, o fim da memória ainda será tratado no resume()
+      if (!this.paused && this.pc > this.prog.length) this.pc = 0;
     } finally {
       this.running = false;
       this._commit(); // o fim do programa encerra a digitação
@@ -5991,11 +6116,16 @@ class EngineSci {
       if (this.pc > this.prog.length) this._endOfMemory();
     } finally {
       this.running = false;
+      this.paused = false; // SST executa uma linha só
       this.stepEntry = this.stack.entering;
     }
   }
 
   _pause(text) {
+    if (this.active?.length) { // dentro de SOLVE ou ∫ a pausa não para a conta
+      if (this.pauses.length < MAX_PAUSES) this.pauses.push(text);
+      return;
+    }
     this.pauses.push(text);
     if (this.pauses.length >= MAX_PAUSES) this.halt = true;
   }
@@ -6217,7 +6347,7 @@ class EngineSci {
       tape: this.tape,
       tokens: this.tokens,
       prog: this.prog,
-      pc: this.pc,
+      pc: this.pc > this.prog.length ? 0 : this.pc, // pausa na última linha
       prgm: this.prgm,
       ret: this.ret,
       flags: this.flags,
@@ -8130,6 +8260,7 @@ function bindKeyboard(engine, onChange = () => {}, target = window) {
   const handler = (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (getProfile(engine.profile).kind === 'form' || ev.target?.closest?.('input, select, textarea')) return; // quem digita é o campo
+    if (document.querySelector('.manual:not([hidden])')) return; // com o manual aberto o teclado é dele
     if (ev.key === 'Backspace') {
       ev.preventDefault();
       engine.backspace();
@@ -8746,6 +8877,8 @@ function mountSettings(ctx) {
     '<section class="group"><h3 class="group-title">Mais</h3>' +
     '<div class="row"><span class="txt">Verso da calculadora<small>Guia de fórmulas com exemplos (ou segure a tecla ON)</small></span>' +
     '<button type="button" class="mini open-verso">Abrir</button></div>' +
+    '<div class="row"><span class="txt">Manual<small>Como usar cada modelo; funciona sem internet</small></span>' +
+    '<button type="button" class="mini open-manual">Abrir</button></div>' +
     '<div class="row"><span class="txt">Redefinir configurações<small>Volta ao padrão; não apaga a memória da calculadora</small></span>' +
     '<button type="button" class="mini reset-settings">Redefinir</button></div>' +
     `<div class="row ver-row" role="button" tabindex="0"><span class="txt">Versão<small class="ver-note">Calc RPN ${APP_VERSION}</small></span></div>` +
@@ -8822,6 +8955,7 @@ function mountSettings(ctx) {
     });
     document.addEventListener('fullscreenchange', paintFs);
   }
+  panel.querySelector('.open-manual').addEventListener('click', () => ctx.manual.open());
   panel.querySelector('.open-verso').addEventListener('click', () => {
     close();
     ctx.verso.open();
@@ -9724,6 +9858,7 @@ function mountVerso(ctx) {
     const my = ++busy;
     close();
     const e = ctx.engine;
+    e.paused = false; // um programa parado num PSE é encerrado
     e.shift = null; // começa limpo: sem prefixo f/g pendente nem erro na tela
     e.pending = null;
     e.error = null;
@@ -9739,7 +9874,12 @@ function mountVerso(ctx) {
     for (const id of expandKeys(keys)) {
       if (my !== busy) return;
       ctx.tapFx(id);
-      ctx.pressKey(id);
+      ctx.scripted = true;
+      try {
+        ctx.pressKey(id);
+      } finally {
+        ctx.scripted = false;
+      }
       await new Promise((r) => setTimeout(r, ctx.fast ? 0 : STEP_MS));
     }
     if (my === busy) ctx.showNotice(`Exemplo executado: ${label}`);
@@ -9755,6 +9895,77 @@ function mountVerso(ctx) {
 }
 
 return { chipsOf, expandKeys, mountVerso };
+})();
+
+const __m_manual_data = (() => {
+// Gerado por scripts/gerar-manual.js a partir de docs/MANUAL-CURTO.md: não edite aqui.
+const MANUAL_MD = "# Calc RPN — manual curto\n\nCalculadora offline inspirada na série HP Voyager, mais um perfil Black-Scholes.\nInstale pelo menu do navegador para usar sem internet.\n\n## Primeiros passos\n| Para | Faça |\n|---|---|\n| Abrir as configurações | toque em **ON** |\n| Abrir o verso (guia com exemplos que se executam) | segure **ON** |\n| Trocar de modelo | Configurações > Calculadora > Modelo |\n| Ver a fita e a memória | puxe o visor para baixo |\n| Trocar 1.234,56 por 1,234.56 | toque em **BR/US** no visor |\n| Salvar ou abrir a memória em arquivo | Configurações > Memórias |\n| Ler este manual no app | Configurações > Mais > Manual |\n\nCada modelo guarda a própria memória. As teclas **f** e **g** escolhem a função escrita acima ou abaixo da tecla.\n\n## RPN em quatro linhas\nPrimeiro os números, depois a operação. **ENTER** separa dois números. Resultados intermediários ficam na pilha (X, Y, Z, T).\n\n`(12 + 3) × 5` → `12` ENTER `3` `+` `5` `×` → **75,00**\n\n## Exemplos por modelo\nCada linha parte da calculadora limpa. Os números abaixo são os do visor.\n\n### 12C e 12C Platinum (financeira)\n| Conta | Teclas | Visor |\n|---|---|---|\n| Prestação: 30 anos, 5,25% a.a., 50.000 | `f` x≷y, `30` `g` n, `5.25` `g` i, `50000` PV, PMT | -276,10 |\n| Juros simples: 30 dias, 7%, 450 | `f` x≷y, `30` n, `7` i, `450` CHS PV, `f` i | 2,63 |\n| 200 menos 25% | `200` ENTER `25` % `−` | 150,00 |\n| VPL a 10%: −1000; 400, 500, 600 | `f` CLx, `1000` CHS `g` PV, `400` `g` PMT, `500` `g` PMT, `600` `g` PMT, `10` i, `f` PV | 227,65 |\n| TIR do mesmo fluxo | os fluxos acima e `f` FV | 21,65 |\n| 31/05/2003 + 120 dias (D.MY) | `g` 4, `31.052003` ENTER `120` `g` CHS | 28,09,2003 7 |\n| Registrador .5 (12C) | `7` STO `.` `5` | 7,00 |\n| Só na Platinum, modo ALG: 1 + 2 × 3 | `f` EEX, `1` `+` `2` `×` `3` ENTER | 9,00 |\n\nNo ALG da Platinum não há hierarquia: a conta anda da esquerda para a direita.\n\n### 10C e 11C (científicas)\n| Modelo | Conta | Teclas | Visor |\n|---|---|---|---|\n| 11C | 9 + 17 − … | `9` ENTER `17` `+` `4` `−` `23` `+` `4` `÷` | 11,2500 |\n| 11C | Retangular → polar (raio) | `5` ENTER `10` `g` EEX | 11,1803 |\n| 11C | Seno de 30° | `30` SIN | 0,5000 |\n| 10C | Logaritmo de 45 | `45` `f` 10ˣ | 1,6532 |\n\nPrograma na 11C (área do círculo): `g` R/S (entra em PRGM), `f` SST √x (LBL A), `g` √x (x²), `f` CHS (π), `×`, `g` GSB (RTN), `g` R/S. Digite `7.5` e `f` √x: **176,7146**.\n\n### 15C (complexos, matrizes, SOLVE, integral)\n| Conta | Teclas | Visor |\n|---|---|---|\n| (2+3i) + (4+5i) | `2` ENTER `3` `f` TAN, `4` ENTER `5` `f` TAN, `+` | 6,0000 |\n| parte imaginária | depois, `f` COS | 8,0000 |\n| Raiz de x² − 3x − 10 | grave: `f` SST `0`, `3` `−` `×` `1` `0` `−`, `g` GSB. No modo normal: `0` ENTER `10` `f` ÷ `0` | 5,0000 |\n| ∫ de cos(sen θ) de 0 a π | grave: `f` SST `1`, SIN, COS, `g` GSB. Depois `g` 8 (RAD), `0` ENTER `g` EEX, `f` × `1` | 2,4039 |\n\nEntrar e sair do modo de programa: `g` R/S.\n\n### 16C (programador)\n| Conta | Teclas | Visor |\n|---|---|---|\n| 255 em hexadecimal | DEC, `255`, HEX | FF h |\n| F0 OR 0F | HEX, `F0` ENTER `0F`, `f` `+` | FF h |\n\n### Black-Scholes\nPreencha ativo 42, exercício 40, prazo 0,5 ano, taxa 10 e volatilidade 20: call **4,76**, put **0,81**. A taxa é contínua; para taxa efetiva anual use ln(1 + i).\n\n## Quando algo dá errado\n- **Error N:** toque em uma tecla de cálculo para apagar. O código e a frase seguem o manual do modelo.\n- **Parar um programa numa pausa (PSE):** toque em qualquer tecla de cálculo; R/S continua de onde parou.\n- **App instalado não atualizou:** feche por completo e abra de novo.\n- **Vibração não vibra no Android:** confira o modo silencioso.\n\nEsta calculadora é inspirada em modelos clássicos; não é um produto da HP. Detalhes em docs/MANUAL.md, no repositório do projeto.\n";
+
+return { MANUAL_MD };
+})();
+
+const __m_manual = (() => {
+// Manual dentro do app: mostra o manual curto (manual-data.js), sem precisar de internet.
+const { MANUAL_MD } = __m_manual_data;
+
+const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const inline = (s) => escapeHtml(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const cells = (line) => line.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+
+// O suficiente do Markdown usado no manual: títulos, tabelas, listas e parágrafos.
+function markdownToHtml(md) {
+  const lines = md.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    const title = /^(#{1,3}) (.*)$/.exec(line);
+    if (title) out.push(`<h${title[1].length + 2}>${inline(title[2])}</h${title[1].length + 2}>`);
+    else if (line.startsWith('|')) {
+      const rows = [];
+      while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
+      i--;
+      const tr = (r, tag) => `<tr>${cells(r).map((c) => `<${tag}>${inline(c)}</${tag}>`).join('')}</tr>`;
+      out.push(`<div class="m-table"><table><thead>${tr(rows[0], 'th')}</thead><tbody>${rows.slice(2).map((r) => tr(r, 'td')).join('')}</tbody></table></div>`);
+    } else if (line.startsWith('- ')) {
+      const items = [];
+      while (i < lines.length && lines[i].startsWith('- ')) items.push(`<li>${inline(lines[i++].slice(2))}</li>`);
+      i--;
+      out.push(`<ul>${items.join('')}</ul>`);
+    } else out.push(`<p>${inline(line)}</p>`);
+  }
+  return out.join('');
+}
+
+function mountManual(ctx) {
+  const el = document.createElement('section');
+  el.className = 'manual';
+  el.hidden = true;
+  el.setAttribute('aria-label', 'Manual da calculadora');
+  el.innerHTML = '<header class="m-head"><span class="m-title">Manual</span>' +
+    '<button type="button" class="m-close" aria-label="Fechar o manual">✕</button></header>' +
+    `<div class="m-body">${markdownToHtml(MANUAL_MD)}</div>`;
+  ctx.calc.append(el);
+  const close = () => {
+    el.hidden = true;
+  };
+  el.querySelector('.m-close').addEventListener('click', close);
+  return {
+    el,
+    close,
+    isOpen: () => !el.hidden,
+    open: () => {
+      ctx.settings?.close?.();
+      ctx.verso?.close();
+      el.hidden = false;
+      el.scrollTop = 0;
+    },
+  };
+}
+
+return { markdownToHtml, mountManual };
 })();
 
 const __m_bsform = (() => {
@@ -9875,6 +10086,7 @@ const { loadInto } = __m_memories;
 const { mountSettings } = __m_settings;
 const { startReflex } = __m_reflex;
 const { mountVerso } = __m_verso;
+const { mountManual } = __m_manual;
 const { makeSound } = __m_extras;
 const { mountForm } = __m_bsform;
 
@@ -10050,20 +10262,26 @@ function mountApp(root, engine = createEngine()) {
       b.addEventListener('animationend', () => b.classList.remove('flash'), { once: true });
     }
     clearTimeout(ctx.pauseTimer); // qualquer tecla interrompe as pausas (PSE) em andamento
+    engine.interactive = !ctx.scripted; // os exemplos do verso rodam o programa sem parar nas pausas
     engine.press(id);
     ctx.render();
+    showPauses();
+  };
+  // PSE: mostra cada resultado intermediário por cerca de 1 segundo; depois o programa continua de onde parou
+  const showPauses = () => {
     const pauses = engine.takePauses();
-    if (pauses.length) {
-      // PSE: mostra cada resultado intermediário por cerca de 1 segundo antes do resultado final
-      let i = 0;
-      const step = () => {
-        if (i < pauses.length) {
-          display.querySelector('.digits').textContent = pauses[i++];
-          ctx.pauseTimer = setTimeout(step, 1000);
-        } else ctx.render();
-      };
-      step();
-    }
+    let i = 0;
+    const step = () => {
+      if (i < pauses.length) {
+        display.querySelector('.digits').textContent = pauses[i++];
+        ctx.pauseTimer = setTimeout(step, 1000);
+      } else if (engine.paused) {
+        engine.resume();
+        ctx.render();
+        showPauses();
+      } else if (pauses.length) ctx.render();
+    };
+    step();
   };
   ctx.tapFx = (id) => {
     // usado pelos exemplos do verso: a tecla afunda e volta sozinha, com o mesmo som do toque
@@ -10106,7 +10324,8 @@ function mountApp(root, engine = createEngine()) {
   buildKeys();
   ctx.setOnStyle('on');
   ctx.onTap = () => {
-    if (ctx.verso.isOpen()) ctx.verso.close();
+    if (ctx.manual.isOpen()) ctx.manual.close();
+    else if (ctx.verso.isOpen()) ctx.verso.close();
     else ctx.settings.toggle();
   };
   keys.addEventListener('click', (ev) => {
@@ -10153,9 +10372,11 @@ function mountApp(root, engine = createEngine()) {
     return motion;
   };
   ctx.verso = mountVerso(ctx);
+  ctx.manual = mountManual(ctx);
   // Troca de perfil: guarda o estado do atual, carrega o do novo (cada perfil tem o seu) e refaz teclado, selo e verso.
   // `adoptProfile` também serve quando um arquivo de memórias de outro perfil é aberto.
   ctx.adoptProfile = () => {
+    clearTimeout(ctx.pauseTimer);
     if (engine.profile === ctx.profile.id) return false;
     ctx.profile = getProfile(engine.profile);
     saveActiveProfile(engine.profile);

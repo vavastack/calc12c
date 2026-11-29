@@ -188,6 +188,8 @@ export function mountSettings(ctx) {
     '<section class="group"><h3 class="group-title">Mais</h3>' +
     '<div class="row"><span class="txt">Verso da calculadora<small>Guia de fórmulas com exemplos (ou segure a tecla ON)</small></span>' +
     '<button type="button" class="mini open-verso">Abrir</button></div>' +
+    '<div class="row"><span class="txt">Manual<small>Como usar cada modelo; funciona sem internet</small></span>' +
+    '<button type="button" class="mini open-manual">Abrir</button></div>' +
     '<div class="row"><span class="txt">Redefinir configurações<small>Volta ao padrão; não apaga a memória da calculadora</small></span>' +
     '<button type="button" class="mini reset-settings">Redefinir</button></div>' +
     `<div class="row ver-row" role="button" tabindex="0"><span class="txt">Versão<small class="ver-note">Calc RPN ${APP_VERSION}</small></span></div>` +
@@ -264,6 +266,7 @@ export function mountSettings(ctx) {
     });
     document.addEventListener('fullscreenchange', paintFs);
   }
+  panel.querySelector('.open-manual').addEventListener('click', () => ctx.manual.open());
   panel.querySelector('.open-verso').addEventListener('click', () => {
     close();
     ctx.verso.open();

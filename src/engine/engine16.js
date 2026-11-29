@@ -51,6 +51,7 @@ export class Engine16 {
     this.running = false;
     this.halt = false;
     this.pauses = [];
+    this.paused = false; // programa parado num PSE, esperando resume()
     this.gbuf = ''; // dígitos de GTO . nnn
     this.fmode = null; // null = inteiro; 0..9 casas ou 'sci' = decimal (f FLOAT)
     this.fst = { x: 0, y: 0, z: 0, t: 0, l: 0 };
@@ -123,6 +124,10 @@ export class Engine16 {
 
   // ⌫ do teclado do PC
   backspace() {
+    if (this.paused) {
+      this.paused = false;
+      return;
+    }
     if (this.error) {
       this.error = null;
       this.shift = null;
@@ -138,6 +143,10 @@ export class Engine16 {
   press(id) {
     const key = this.keyById.get(id);
     if (!key) throw new Error('tecla desconhecida: ' + id);
+    if (this.paused) { // uma tecla durante o PSE interrompe o programa e não é executada
+      this.paused = false;
+      return;
+    }
     if (id !== 'f' && id !== 'g') this.temp = null;
     if (this.error) {
       this.error = null;
@@ -154,14 +163,29 @@ export class Engine16 {
       if (this.prgm && this.pending !== 'gtodot') this._recordPress(id);
       else this._pressRaw(id);
     } catch (e) {
-      if (!(e instanceof CalcError)) throw e;
-      this.error = { code: e.code, message: e.message };
-      this.shift = null;
-      this.pending = null;
-      this.entry = null;
-      this.tokens = [];
-      this.rec = [];
-      this.running = false;
+      this._fail(e);
+    }
+  }
+
+  _fail(e) {
+    if (!(e instanceof CalcError)) throw e;
+    this.error = { code: e.code, message: e.message };
+    this.shift = null;
+    this.pending = null;
+    this.entry = null;
+    this.tokens = [];
+    this.rec = [];
+    this.running = false;
+  }
+
+  // Continua o programa depois do tempo do PSE.
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    try {
+      this._run();
+    } catch (e) {
+      this._fail(e);
     }
   }
 
@@ -220,6 +244,7 @@ export class Engine16 {
   _run() {
     this.running = true;
     this.halt = false;
+    this.paused = false;
     let steps = 0;
     try {
       while (!this.halt && this.pc < this.prog.length && ++steps <= MAX_RUN) this._execLine(this.prog[this.pc++]);
@@ -237,6 +262,7 @@ export class Engine16 {
       this._execLine(this.prog[this.pc++]);
       if (this.pc >= this.prog.length) this.pc = 0;
     } finally {
+      this.paused = false;
       this.running = false;
     }
   }
@@ -314,7 +340,12 @@ export class Engine16 {
     }
     if (id === 'rs') { this._commit(); this.prgm = true; this.rec = []; return true; }
     if (id === 'sst') { this.pc = Math.max(this.pc - 1, 0); return true; }
-    if (id === 'xy') { this.pauses.push(1000); return true; }
+    if (id === 'xy') { // PSE: mostra X
+      this._commit();
+      this.pauses.push(this._display());
+      if (this.interactive && this.running) this.paused = this.halt = true;
+      return true;
+    }
     if (TEST_KEYS.includes(id)) {
       this._commit();
       if (this.fmode !== null) {

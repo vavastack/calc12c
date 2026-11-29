@@ -89,6 +89,7 @@ export function mountVerso(ctx) {
     const my = ++busy;
     close();
     const e = ctx.engine;
+    e.paused = false; // um programa parado num PSE é encerrado
     e.shift = null; // começa limpo: sem prefixo f/g pendente nem erro na tela
     e.pending = null;
     e.error = null;
@@ -104,7 +105,12 @@ export function mountVerso(ctx) {
     for (const id of expandKeys(keys)) {
       if (my !== busy) return;
       ctx.tapFx(id);
-      ctx.pressKey(id);
+      ctx.scripted = true;
+      try {
+        ctx.pressKey(id);
+      } finally {
+        ctx.scripted = false;
+      }
       await new Promise((r) => setTimeout(r, ctx.fast ? 0 : STEP_MS));
     }
     if (my === busy) ctx.showNotice(`Exemplo executado: ${label}`);

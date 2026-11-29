@@ -118,7 +118,12 @@ export const SCI_OPS = {
   rs: (e) => { if (e.running) e.halt = true; else e._run(); },
   sst: (e) => e._step(),
   bst: (e) => { e.pc = e.pc > 0 ? e.pc - 1 : e.prog.length; },
-  pse: (e) => { if (e.running) e._pause(e._text(e.stack.x)); },
+  pse: (e) => {
+    if (!e.running) return;
+    e._pause(e._text(e.stack.x));
+    // na tela o programa para aqui e segue com resume(); dentro de SOLVE ou ∫ não há como suspender
+    if (e.interactive && !e.active?.length) e.paused = e.halt = true;
+  },
   pr: (e) => { e.prgm = true; },
   clearPrgm: (e) => { e.pc = 0; e.ret = []; }, // em RUN só volta à linha 000
   testLe: (e) => e._test(e.stack.x <= e.stack.y),
@@ -167,6 +172,7 @@ export class EngineSci {
     this.flags = [false, false];
     this.seed = 0;
     this.pauses = [];
+    this.paused = false; // programa parado num PSE, esperando resume()
     this.running = false;
     this.halt = false;
     this.overflowed = false;
@@ -273,7 +279,20 @@ export class EngineSci {
   }
 
   // ⌫ do teclado do PC
+  // Tecla durante o PSE: o programa para onde está.
+  _stopPause() {
+    this.paused = false;
+    if (this.pc > this.prog.length) {
+      this.pc = 0;
+      this.ret = [];
+    }
+  }
+
   backspace() {
+    if (this.paused) {
+      this._stopPause();
+      return;
+    }
     this.temp = null;
     this.buf = [];
     if (this.error) {
@@ -293,6 +312,10 @@ export class EngineSci {
   press(id) {
     if (!this.keyById.has(id)) throw new Error('tecla desconhecida: ' + id);
     if (id === 'on') return; // a tecla ON é da interface
+    if (this.paused) { // uma tecla durante o PSE interrompe o programa e não é executada
+      this._stopPause();
+      return;
+    }
     this.temp = null;
     if (this.error) {
       this.error = null;
@@ -300,6 +323,12 @@ export class EngineSci {
       return;
     }
     this._guard(() => this._key(id));
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this._guard(() => this._run());
   }
 
   _guard(fn) {
@@ -509,13 +538,15 @@ export class EngineSci {
     if (!this.prog.length) return;
     this.running = true;
     this.halt = false;
+    this.paused = false;
     this.pc = Math.max(this.pc, 1);
     try {
       for (let steps = 0; !this.halt && steps < MAX_RUN; steps++) {
         if (this.pc > this.prog.length) this._endOfMemory();
         else this._line(this.pc);
       }
-      if (this.pc > this.prog.length) this.pc = 0;
+      // parado num PSE na última linha, o fim da memória ainda será tratado no resume()
+      if (!this.paused && this.pc > this.prog.length) this.pc = 0;
     } finally {
       this.running = false;
       this._commit(); // o fim do programa encerra a digitação
@@ -538,11 +569,16 @@ export class EngineSci {
       if (this.pc > this.prog.length) this._endOfMemory();
     } finally {
       this.running = false;
+      this.paused = false; // SST executa uma linha só
       this.stepEntry = this.stack.entering;
     }
   }
 
   _pause(text) {
+    if (this.active?.length) { // dentro de SOLVE ou ∫ a pausa não para a conta
+      if (this.pauses.length < MAX_PAUSES) this.pauses.push(text);
+      return;
+    }
     this.pauses.push(text);
     if (this.pauses.length >= MAX_PAUSES) this.halt = true;
   }
@@ -764,7 +800,7 @@ export class EngineSci {
       tape: this.tape,
       tokens: this.tokens,
       prog: this.prog,
-      pc: this.pc,
+      pc: this.pc > this.prog.length ? 0 : this.pc, // pausa na última linha
       prgm: this.prgm,
       ret: this.ret,
       flags: this.flags,

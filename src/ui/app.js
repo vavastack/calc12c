@@ -7,6 +7,7 @@ import { loadInto } from './memories.js';
 import { mountSettings } from './settings.js';
 import { startReflex } from './reflex.js';
 import { mountVerso } from './verso.js';
+import { mountManual } from './manual.js';
 import { makeSound } from './extras.js';
 import { mountForm } from './bsform.js';
 
@@ -182,20 +183,26 @@ export function mountApp(root, engine = createEngine()) {
       b.addEventListener('animationend', () => b.classList.remove('flash'), { once: true });
     }
     clearTimeout(ctx.pauseTimer); // qualquer tecla interrompe as pausas (PSE) em andamento
+    engine.interactive = !ctx.scripted; // os exemplos do verso rodam o programa sem parar nas pausas
     engine.press(id);
     ctx.render();
+    showPauses();
+  };
+  // PSE: mostra cada resultado intermediário por cerca de 1 segundo; depois o programa continua de onde parou
+  const showPauses = () => {
     const pauses = engine.takePauses();
-    if (pauses.length) {
-      // PSE: mostra cada resultado intermediário por cerca de 1 segundo antes do resultado final
-      let i = 0;
-      const step = () => {
-        if (i < pauses.length) {
-          display.querySelector('.digits').textContent = pauses[i++];
-          ctx.pauseTimer = setTimeout(step, 1000);
-        } else ctx.render();
-      };
-      step();
-    }
+    let i = 0;
+    const step = () => {
+      if (i < pauses.length) {
+        display.querySelector('.digits').textContent = pauses[i++];
+        ctx.pauseTimer = setTimeout(step, 1000);
+      } else if (engine.paused) {
+        engine.resume();
+        ctx.render();
+        showPauses();
+      } else if (pauses.length) ctx.render();
+    };
+    step();
   };
   ctx.tapFx = (id) => {
     // usado pelos exemplos do verso: a tecla afunda e volta sozinha, com o mesmo som do toque
@@ -238,7 +245,8 @@ export function mountApp(root, engine = createEngine()) {
   buildKeys();
   ctx.setOnStyle('on');
   ctx.onTap = () => {
-    if (ctx.verso.isOpen()) ctx.verso.close();
+    if (ctx.manual.isOpen()) ctx.manual.close();
+    else if (ctx.verso.isOpen()) ctx.verso.close();
     else ctx.settings.toggle();
   };
   keys.addEventListener('click', (ev) => {
@@ -285,9 +293,11 @@ export function mountApp(root, engine = createEngine()) {
     return motion;
   };
   ctx.verso = mountVerso(ctx);
+  ctx.manual = mountManual(ctx);
   // Troca de perfil: guarda o estado do atual, carrega o do novo (cada perfil tem o seu) e refaz teclado, selo e verso.
   // `adoptProfile` também serve quando um arquivo de memórias de outro perfil é aberto.
   ctx.adoptProfile = () => {
+    clearTimeout(ctx.pauseTimer);
     if (engine.profile === ctx.profile.id) return false;
     ctx.profile = getProfile(engine.profile);
     saveActiveProfile(engine.profile);

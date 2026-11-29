@@ -76,6 +76,8 @@ registerProfile({
   brackets: BRACKETS_12C,
   themes: ['retro', 'moderno'],
   defaultTheme: 'retro',
+  regCount: 20, // R0-R9 e R.0-R.9, que dividem a memória com o programa
+  sharedMemory: true,
 });
 
 // HP 12C Platinum: RPN e ALG, placa prateada, título "Platinum" com "12c" embaixo.

@@ -53,7 +53,7 @@ test('a alça também abre e fecha (aria-expanded)', async () => {
   await app.close();
 });
 
-test('gaveta: fita (uma linha por operação), cartões n/i/PV/PMT/FV, R0–R9 e pilha X–T', async () => {
+test('gaveta: fita (uma linha por operação), cartões n/i/PV/PMT/FV, R0–R.9 e pilha X–T', async () => {
   const app = await openApp(browser, server.url);
   const p = app.page;
   await tap(p, '30 g n 6 g i 200000 pv pmt');
@@ -66,7 +66,7 @@ test('gaveta: fita (uma linha por operação), cartões n/i/PV/PMT/FV, R0–R9 e
   assert.equal(await txt(p, '.card[data-fin="pv"] .v'), '200.000,00');
   assert.equal(await txt(p, '.card[data-fin="pmt"] .v'), '-1.199,10');
   assert.equal(await txt(p, '.card[data-fin="fv"] .v'), '0,00');
-  assert.equal(await p.locator('.reg').count(), 10);
+  assert.equal(await p.locator('.reg').count(), 20); // R0-R9 e R.0-R.9
   assert.equal(await p.locator('.stk').count(), 4);
   await p.locator('.drawer-handle').click();
   await tap(p, '5 sto 3');

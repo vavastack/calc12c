@@ -349,3 +349,19 @@ html:not([data-theme^="moderno"]) .display { border: 4px solid transparent;
   .calc[data-kind="form"] .brand { margin-left: calc(-1 * var(--pl)); } /* sem a coluna de registradores, a placa começa na borda */
   .calc[data-kind="form"] .settings { left: 10px; }
 }
+
+/* manual dentro do app (mesma folha do verso) */
+.manual[hidden] { display: none; }
+.manual { position: absolute; inset: 0; z-index: 9; overflow: auto; padding: calc(var(--pt) + 8px) calc(var(--pr) + 6px) calc(var(--pb) + 8px) calc(var(--pl) + 6px);
+  background: var(--body-solid); color: var(--key-text); display: grid; gap: 8px; align-content: start; }
+.m-head { display: flex; justify-content: space-between; align-items: center; }
+.m-title { font-size: 15px; font-weight: 700; color: var(--brand); letter-spacing: .03em; }
+.m-close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--key-border); background: var(--key-flat); color: inherit; font-size: 12px; padding: 0; }
+.manual .m-body { display: grid; gap: 8px; align-content: start; font-size: 13px; line-height: 1.45; user-select: text; }
+.manual h3, .manual h4, .manual h5 { margin: 8px 0 0; color: var(--brand); }
+.manual h3 { font-size: 15px; } .manual h4 { font-size: 14px; } .manual h5 { font-size: 13px; }
+.manual p, .manual ul { margin: 0; }
+.manual ul { padding-left: 18px; }
+.manual .m-table { overflow-x: auto; }
+.manual table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.manual th, .manual td { border-bottom: 1px solid var(--key-border); padding: 4px 6px; text-align: left; vertical-align: top; }

@@ -15,10 +15,10 @@ function run(e, seq) {
 const gKey = (e, id) => run(e, `g ${id}`);
 
 // ---------- limites por perfil ----------
-test('perfis declaram os limites: clássica 99 linhas/20 fluxos/10 registradores; Platinum 400/30/20', () => {
+test('perfis declaram os limites: clássica 99 linhas/20 fluxos/20 registradores; Platinum 400/30/20', () => {
   const c = getProfile('12c');
   const p = getProfile('12cp');
-  assert.deepEqual([c.maxLines, c.maxFlows, c.regCount, c.undo], [99, 20, 10, false]);
+  assert.deepEqual([c.maxLines, c.maxFlows, c.regCount, c.undo], [99, 20, 20, false]);
   assert.deepEqual([p.maxLines, p.maxFlows, p.regCount, p.undo], [400, 30, 20, true]);
 });
 
@@ -156,11 +156,53 @@ test('Platinum: STO . 5 em programa grava 44 48 5 e roda', () => {
   run(e, 'f rs 8 rs');
   assert.equal(e.state.regs[15], 8);
 });
-test('clássica: continua com 10 registradores; STO . é ignorado', () => {
+test('clássica: também tem R.0 a R.9; STO . 5 não toca R5', () => {
   const e = C();
-  assert.equal(e.state.regs.length, 10);
+  assert.equal(e.state.regs.length, 20);
   run(e, '4 sto dot 5');
+  assert.equal(e.state.regs[15], 4);
   assert.equal(e.state.regs[5], 0);
+});
+
+// Memória compartilhada da clássica: 8 linhas livres; depois, cada 7 linhas tomam um registrador, de R.9 para baixo.
+const comLinhas = (n) => {
+  const e = C();
+  run(e, 'f rs f rdown');
+  for (let i = 0; i < n; i++) e.press('plus');
+  run(e, 'f rs');
+  return e;
+};
+test('clássica: passar de 8 linhas toma R.9; usar o registrador tomado dá Error 6', () => {
+  const oito = comLinhas(8);
+  run(oito, '3 sto dot 9');
+  assert.equal(oito.state.error, null);
+  const nove = comLinhas(9);
+  run(nove, '3 sto dot 9');
+  assert.equal(nove.state.error?.code, 6);
+  run(nove, 'clx 3 sto dot 8');
+  assert.equal(nove.state.regs[18], 3);
+});
+test('clássica: com 99 linhas sobram R0 a R6; o valor do registrador tomado se perde', () => {
+  const e = C();
+  run(e, '5 sto 7 6 sto 6');
+  run(e, 'f rs f rdown');
+  for (let i = 0; i < 99; i++) e.press('plus');
+  run(e, 'f rs');
+  assert.equal(e.state.regs[7], 0);
+  run(e, 'rcl 6');
+  assert.equal(e.state.stack.x, 6);
+  run(e, 'rcl 7');
+  assert.equal(e.state.error?.code, 6);
+  e.press('clx'); // apaga o erro
+  run(e, 'f rs f rdown f rs rcl 7'); // CLEAR PRGM devolve os registradores
+  assert.equal(e.state.error, null);
+});
+test('Platinum: programa longo não toma registradores', () => {
+  const e = P();
+  run(e, 'f rs f rdown');
+  for (let i = 0; i < 120; i++) e.press('plus');
+  run(e, 'f rs 3 sto dot 9');
+  assert.equal(e.state.regs[19], 3);
 });
 test('Platinum: estado salvo com 10 registradores (V3.0) abre com 20', () => {
   const old = P();

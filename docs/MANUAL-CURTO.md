@@ -1,7 +1,7 @@
 # Calc RPN — manual curto
 
 Calculadora offline inspirada na série HP Voyager, mais um perfil Black-Scholes.
-Site: https://vavastack.github.io/calc12c/ (instale pelo menu do navegador para usar sem internet).
+Instale pelo menu do navegador para usar sem internet.
 
 ## Primeiros passos
 | Para | Faça |
@@ -12,6 +12,7 @@ Site: https://vavastack.github.io/calc12c/ (instale pelo menu do navegador para 
 | Ver a fita e a memória | puxe o visor para baixo |
 | Trocar 1.234,56 por 1,234.56 | toque em **BR/US** no visor |
 | Salvar ou abrir a memória em arquivo | Configurações > Memórias |
+| Ler este manual no app | Configurações > Mais > Manual |
 
 Cada modelo guarda a própria memória. As teclas **f** e **g** escolhem a função escrita acima ou abaixo da tecla.
 
@@ -32,6 +33,7 @@ Cada linha parte da calculadora limpa. Os números abaixo são os do visor.
 | VPL a 10%: −1000; 400, 500, 600 | `f` CLx, `1000` CHS `g` PV, `400` `g` PMT, `500` `g` PMT, `600` `g` PMT, `10` i, `f` PV | 227,65 |
 | TIR do mesmo fluxo | os fluxos acima e `f` FV | 21,65 |
 | 31/05/2003 + 120 dias (D.MY) | `g` 4, `31.052003` ENTER `120` `g` CHS | 28,09,2003 7 |
+| Registrador .5 (12C) | `7` STO `.` `5` | 7,00 |
 | Só na Platinum, modo ALG: 1 + 2 × 3 | `f` EEX, `1` `+` `2` `×` `3` ENTER | 9,00 |
 
 No ALG da Platinum não há hierarquia: a conta anda da esquerda para a direita.
@@ -67,6 +69,7 @@ Preencha ativo 42, exercício 40, prazo 0,5 ano, taxa 10 e volatilidade 20: call
 
 ## Quando algo dá errado
 - **Error N:** toque em uma tecla de cálculo para apagar. O código e a frase seguem o manual do modelo.
+- **Parar um programa numa pausa (PSE):** toque em qualquer tecla de cálculo; R/S continua de onde parou.
 - **App instalado não atualizou:** feche por completo e abra de novo.
 - **Vibração não vibra no Android:** confira o modo silencioso.
 

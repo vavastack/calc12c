@@ -17,7 +17,7 @@ Abra https://vavastack.github.io/calc12c/ e use "Instalar app" ou "Adicionar à 
 - **Teclado do computador:** dígitos, vírgula ou ponto, Enter, + − * / e Backspace; na 16C, as letras A–F.
 
 ### 1.3 Configurações
-Modelo, tema e modo claro/escuro, estilo da tecla ON, altura da banda superior, separador decimal, vibração, som, tela cheia, orientação, tela acesa, reduzir efeitos, memórias em arquivo (salvar, abrir, compartilhar), teste de movimento e redefinir. Tocar 7 vezes seguidas em "Versão" liga o **modo desenvolvedor** (editor de cores e todos os temas em qualquer modelo).
+Modelo, tema e modo claro/escuro, estilo da tecla ON, altura da banda superior, separador decimal, vibração, som, tela cheia, orientação, tela acesa, reduzir efeitos, memórias em arquivo (salvar, abrir, compartilhar), teste de movimento, verso, **manual** (o curto, dentro do app) e redefinir. Tocar 7 vezes seguidas em "Versão" liga o **modo desenvolvedor** (editor de cores e todos os temas em qualquer modelo).
 
 ### 1.4 RPN
 Pilha de quatro níveis: X (visor), Y, Z, T. ENTER sobe a pilha; uma operação de dois números usa Y e X e desce a pilha, repetindo T. x≷y troca, R↓ gira, LSTx recupera o último X. Depois de ENTER, CLx e Σ+ o próximo número substitui X sem subir a pilha.
@@ -38,6 +38,7 @@ Pilha de quatro níveis: X (visor), Y, Z, T. ENTER sobe a pilha; uma operação 
 - **Fluxo de caixa:** `g` PV (CFo), `g` PMT (CFj), `g` FV (Nj); `f` PV (NPV), `f` FV (IRR).
 - **Amortização:** `f` n. **Depreciação:** `f` %T (SL), `f` Δ% (SOYD), `f` % (DB). **Títulos:** `f` yˣ (PRICE), `f` 1/x (YTM). **RND:** `f` PMT.
 - **Datas:** `g` 4 (D.MY) ou `g` 5 (M.DY), `g` CHS (DATE), `g` EEX (ΔDYS).
+- **Registradores:** R0–R9 e .0–.9 (STO . 5). Na Gold, o programa divide a memória com eles: depois de 8 linhas, cada grupo de 7 linhas toma um registrador, de .9 para baixo (com 99 linhas sobram R0 a R6); usar um tomado dá Error 6. Na Platinum são independentes.
 - **ALG (Platinum):** `f` EEX liga, `f` CHS volta ao RPN; parênteses em `g` STO e `g` RCL; sem hierarquia de operações.
 - **Limpar:** `f` seguido da tecla marcada com CLEAR (REG, FIN, Σ, PRGM).
 
@@ -57,7 +58,7 @@ Taxas contínuas; prazo em anos, dias úteis (252) ou corridos (365); vega e rô
 
 ### 1.10 Diferenças em relação aos aparelhos
 - Só a 12C clássica foi conferida em uma HP real (blocos da V2). Os outros modelos foram conferidos pelos exemplos dos manuais.
-- A pausa (PSE) aparece depois que o programa já rodou, e uma tecla não o interrompe.
+- A pausa (PSE) dura cerca de 1 s e qualquer tecla de cálculo interrompe o programa (R/S continua). Dentro de SOLVE ou ∫ a pausa não suspende a conta.
 - Na 15C, uma tecla não interrompe SOLVE ou ∫; há um limite de passos ("Interrompido"). O último algarismo de uma integral pode diferir do manual.
 - O gerador RAN# não reproduz a sequência da HP.
 - Lista completa e pontos "a confirmar": [HANDOFF.md](HANDOFF.md).
@@ -67,7 +68,7 @@ Taxas contínuas; prazo em anos, dias úteis (252) ou corridos (365); vega e rô
 ## 2. Programação das calculadoras
 
 ### 2.1 Ideia
-Um programa é a lista das teclas que você apertaria. Entra-se e sai-se do modo PRGM com P/R. R/S inicia ou retoma; um R/S gravado no programa o faz parar.
+Um programa é a lista das teclas que você apertaria. Entra-se e sai-se do modo PRGM com P/R. R/S inicia ou retoma; um R/S gravado no programa o faz parar; PSE mostra X por cerca de 1 s.
 
 | Modelo | P/R | Marcar começo | Executar | Particularidade |
 |---|---|---|---|---|
@@ -127,6 +128,7 @@ Registre o perfil em `profiles.js` (`id`, `name`, `model`, `keys`, `keyById`, `m
 
 ### 3.6 Testes, build e publicação
 - `npm test` (motor), `npm run test:ui` (Playwright), `npm run test:all` (os dois). Em um computador novo: `npm install` e `npx playwright install chromium`.
+- `node scripts/pdf-manuais.js` gera os PDFs em `docs/pdf/`. O texto do manual no app sai de `docs/MANUAL-CURTO.md` a cada build.
 - `node scripts/build.js` junta tudo em `dist/calc12c-v0.1.0.html`. O empacotador só aceita `import {…} from '…';` em uma linha, `export function/const/class/let` e nomes de arquivo sem repetição. O teste limita o arquivo a 700.000 bytes.
 - Push na `main` publica no GitHub Pages (`.github/workflows/pages.yml`). Antes do push, `npm run test:all` verde.
 

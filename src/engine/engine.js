@@ -48,6 +48,7 @@ export class Engine {
     this.stoOp = null; // operador de STO aritmético em andamento
     this.gtoDigits = ''; // dígitos de GTO em andamento
     this.running = false;
+    this.paused = false; // programa parado num PSE, esperando resume()
     this.pauses = []; // resultados mostrados por PSE durante a última execução
     this.dmy = false; // indicador D.MY: datas no formato dia-mês-ano
     this.dateText = null; // resultado de g DATE exibido como "11,09,2004 6" até a próxima tecla
@@ -101,6 +102,10 @@ export class Engine {
   press(id) {
     const key = this.keyById.get(id);
     if (!key) throw new Error('tecla desconhecida: ' + id);
+    if (this.paused) { // uma tecla durante o PSE interrompe o programa e não é executada
+      this.paused = false;
+      return;
+    }
     if (id !== 'f' && id !== 'g') this.dateText = null;
     if (this.error) {
       // Qualquer tecla limpa o erro e não é executada (como na HP).
@@ -126,13 +131,28 @@ export class Engine {
       this._dispatch(key);
       if (prof.undo) this.undoSnap = snap;
     } catch (e) {
-      if (!(e instanceof CalcError)) throw e;
-      this.undoSnap = null;
-      this.error = { code: e.code, message: e.message };
-      this.alg.clearPending(); // um erro cancela as operações pendentes do ALG
-      this.shift = null;
-      this.pending = null;
-      this.tokens = [];
+      this._fail(e);
+    }
+  }
+
+  _fail(e) {
+    if (!(e instanceof CalcError)) throw e;
+    this.undoSnap = null;
+    this.error = { code: e.code, message: e.message };
+    this.alg.clearPending(); // um erro cancela as operações pendentes do ALG
+    this.shift = null;
+    this.pending = null;
+    this.tokens = [];
+  }
+
+  // Continua o programa depois do tempo do PSE (só quando a tela pede pausas de verdade: `interactive`).
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    try {
+      this._run();
+    } catch (e) {
+      this._fail(e);
     }
   }
 
@@ -174,6 +194,10 @@ export class Engine {
 
   // ⌫ (só no teclado do PC): apaga o último dígito; limpa erro ou prefixo pendente.
   backspace() {
+    if (this.paused) {
+      this.paused = false;
+      return;
+    }
     if (this.error) {
       this.error = null;
       this.shift = null;
@@ -611,7 +635,18 @@ export class Engine {
     this.pc = nn;
   }
 
+  // Registradores disponíveis: na clássica, depois de 8 linhas cada grupo de 7 linhas toma um (de R.9 para baixo).
+  _regLimit() {
+    if (!getProfile(this.profile).sharedMemory) return this.regs.size;
+    return Math.max(0, this.regs.size - Math.ceil(Math.max(0, this.prog.length - 8) / 7));
+  }
+
+  _checkReg(n) {
+    if (n >= this._regLimit()) throw new CalcError(6);
+  }
+
   _stoArith(opId, n) {
+    this._checkReg(n);
     const x = this.stack.x;
     const cur = this.regs.recall(n);
     const v = { plus: cur + x, minus: cur - x, times: cur * x, divide: cur / x }[opId];
@@ -626,6 +661,7 @@ export class Engine {
     while (this.prog.length < this.pc) this.prog.push(null);
     this.prog[this.pc] = line;
     this.pc += 1;
+    for (let n = this._regLimit(); n < this.regs.size; n++) this.regs.store(n, 0); // o registrador tomado perde o valor
   }
 
   // Tecla pressionada no modo de programação: é gravada em vez de executada.
@@ -692,8 +728,11 @@ export class Engine {
     const { s, id } = line;
     if (id === 'rs' && s === null) return 'halt';
     if (id === 'rs' && s === 'g') {
+      this.stack.commit(); // o PSE encerra a digitação
       this.pauses.push(this._fmt(this.stack.x)); // PSE
-      return null;
+      if (!this.interactive || !this.running) return null;
+      this.paused = true;
+      return 'halt';
     }
     if (s === 'g' && id === 'rdown') {
       const nn = Number(line.arg);
@@ -753,6 +792,7 @@ export class Engine {
     s.commit();
     this.running = true;
     this.pauses = [];
+    this.paused = false;
     try {
       for (let n = 0; n < maxSteps; n++) if (this._step() === 'halt') break;
     } finally {
@@ -760,7 +800,7 @@ export class Engine {
       this.tokens = [];
     }
     this.dateText = null;
-    this._record('R/S');
+    if (!this.paused) this._record('R/S');
   }
 
   // SST no modo de execução: executa só a próxima linha.
@@ -772,6 +812,7 @@ export class Engine {
       this._step();
     } finally {
       this.running = false;
+      this.paused = false;
       this.tokens = [];
     }
   }
@@ -808,6 +849,7 @@ export class Engine {
   _stat(op) {
     const s = this.stack;
     s.commit();
+    this._checkReg(6); // a estatística usa R1 a R6
     const r = [1, 2, 3, 4, 5, 6].map((n) => this.regs.recall(n));
     const save = (v) => v.forEach((x, k) => this.regs.store(k + 1, x));
     const push2 = (top, below) => {
@@ -870,6 +912,7 @@ export class Engine {
       else this._gotoLine(Number(this.gtoDigits));
     } else if (isDigit(id)) {
       const n = Number(id) + (dotted ? 10 : 0);
+      this._checkReg(n);
       if (mode === 'sto') {
         s.commit();
         this.regs.store(n, s.x);
@@ -995,6 +1038,7 @@ export class Engine {
     o.regs.forEach((v, n) => n < e.regs.size && e.regs.store(n, v)); // estados de 10 registradores abrem na Platinum com 20
     if (o.cf) e.cf = CashFlows.fromJSON(o.cf, def.maxFlows);
     e.amortFresh = o.amortFresh !== false;
+    const clearTaken = () => { for (let n = e._regLimit(); n < e.regs.size; n++) e.regs.store(n, 0); };
     e.fin = { n: o.fin.n, i: o.fin.i, pv: o.fin.pv, pmt: o.fin.pmt, fv: o.fin.fv };
     Object.assign(e, {
       begin: o.begin, compound: o.compound === true, dmy: o.dmy === true, prgm: o.prgm === true, prog: Array.isArray(o.prog) ? o.prog : [], pc: Number.isInteger(o.pc) && o.pc >= 0 && o.pc <= def.maxLines ? o.pc : 0, shift: o.shift, pending: o.pending, justStored: o.justStored, decimals: o.decimals,
@@ -1002,6 +1046,7 @@ export class Engine {
       tape: o.tape.map((l) => ({ keys: l.keys, label: l.label, value: l.value, text: l.text })),
       tokens: [...o.tokens],
     });
+    clearTaken(); // registrador que o programa já tinha tomado não guarda valor
     return e;
   }
 }
