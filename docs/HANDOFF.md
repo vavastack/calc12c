@@ -59,7 +59,7 @@ Critério de pronto: testes verdes e resultados idênticos aos da HP 12C real qu
 - **Integração com o Pista Financeira: FORA DO ESCOPO (decisão do Wanderson em 22/11/2026).** Não planejar, não propor e não implementar. O PWA continua separado.
 
 ## Escopo e calendário (encerrado em 28/11/2026)
-Todas as etapas do plano foram feitas em 28/11, antes do prazo de 11/12: V3.3, V3.4, V3.5, pendências e encerramento. As sessões agendadas neste PC estão desativadas e a rotina antiga da nuvem, pausada.
+Todas as etapas do plano foram feitas em 28/11, antes do prazo de 11/12: V3.3, V3.4, V3.5, pendências e encerramento. Em 29/11 os 5 agendamentos locais foram excluídos. A rotina antiga da nuvem (`trig_01JvzJvWygyK5ND4ezBVe8KK`) está pausada; só pode ser excluída pelo aplicativo.
 
 ## V3.0 — perfis e modo ALG (feita em 05/11/2026)
 **Perfis (`src/engine/profiles.js`):** cada perfil tem `id`, `name` (título no topo), `model`, `keys` e `keyById` (mapa de teclas), `modes` (`['rpn','alg']` na 12C), `indicators` do visor e `brackets` (linhas de ligação). `registerProfile` / `getProfile` / `listProfiles` / `hasProfile`. Hoje há dois: `12c` (clássica: só RPN, tema Gold, 7 indicadores, sem rótulos RPN/ALG e g ( )) e `12cp` (Platinum: RPN e ALG, tema Platinum, 10 indicadores, rótulos f RPN/f ALG e g ( ) em `KEYS_PLATINUM`, título em duas linhas "Platinum" / "12c" via `title`). Um perfil novo é registrar um objeto desses (e dados de verso em `VERSO_BY_PROFILE`, em `verso-data.js`).
@@ -118,7 +118,7 @@ Perfil `15c` ("Calc 15c", `kind: 'sci'`, `advanced: true`). Motor `engine15.js` 
 - **Diferença do aparelho:** `f (i)` e o nome do elemento (`A 1,1`) aparecem por um instante, em vez de enquanto a tecla fica apertada.
 
 ## Próximo passo
-Testes dele no celular e, na 12C, na HP real (em especial os registradores .0 a .9).
+Nenhum: projeto fechado em 29/11/2026. Para retomar (correção, melhoria ou conversa de estudos), abrir uma sessão neste projeto e dizer o modelo, as teclas e o que apareceu no visor. As diferenças e os pontos "a confirmar" de cada modelo seguem registrados abaixo.
 
 ## Marcas e temas
 Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Gold" / "Platinum" grande e "Calc 12c" pequeno embaixo. Em Configurações o tema da placa do próprio modelo se chama **Padrão** (dourada na clássica, prateada na Platinum) e o outro é **Retro**; no modo desenvolvedor a lista também mostra a placa da outra marca. Lista de modelos: "Calc 12c Gold", "Calc 12c Platinum", "Calc 16c Dev", "Calc 10c", "Calc 11c", "Calc 15c", "Black-Scholes (opções)".
@@ -155,6 +155,8 @@ Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Go
 - 2026-11-29: o Wanderson pediu para adiantar o que desse: fazer as conferências, limpar os agendamentos e deixar para ele só o essencial.
 - 2026-11-29: resultado informado pelo Wanderson para o teste dos registradores .0 a .9: "funciona nas duas". Entendido como: a 12C real e o app se comportaram igual.
 - 2026-11-29: o Wanderson autorizou commitar e publicar a correção do uso sem internet ("Ja deu certo. pode publicar").
+- 2026-11-29: o Wanderson pediu para finalizar tudo e eliminar as rotinas desnecessárias. Interpretado como as rotinas deste projeto; as dos outros projetos não foram tocadas.
+- 2026-11-29: o Wanderson autorizou o commit e o push do fechamento.
 
 ## Elos com outros projetos
 - Métricas de venda da Calc RPN (dono: Calc RPN; consumidor: Escritório MW): contrato de dados a definir (vendas, receita, acessos), versionado. Hoje sem dado de venda.
@@ -174,6 +176,7 @@ Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Go
 - Testes de tela que falhavam de vez em quando (`glow.spec.js`, `reflex.spec.js`) foram ajustados em 28/11 e passaram em repetições; observar nas próximas rodadas. O do modo desenvolvedor (7 toques) falhou uma vez em 28/11 e passou ao repetir.
 
 ## Registro (últimas 10 entradas)
+- 2026-11-29 | interativo | fechamento: correção offline publicada (c07d3dc); nenhum agendamento local; branches v3.3 e v3.4 (já na main) apagados | consumo: 1 listagem de rotinas
 - 2026-11-29 | interativo | conferência do site em tela de celular (180 exemplos do verso sem erro); achado o service worker com erro de sintaxe desde a v0.1.0 (sem uso offline no site) e corrigido, com 2 testes; app sem impedimento de instalação no Chromium; 5 agendamentos excluídos; CLAUDE.md atualizado; publicação autorizada | consumo: sem revisor
 - 2026-11-28 | interativo | acabamento: manual no app e em PDF, PSE interrompível, R.0-R.9 na 12C, erro do PSE na 12C e na 16C; revisão Codex (7 de 8 corrigidos); publicado em 29/11 | consumo: 1 revisão Codex (65 mil)
 - 2026-11-28 | interativo | V3.5 manuais, pendências da 16C, testes de tela e encerramento; revisão Codex (todos os achados tratados); publicação autorizada | consumo: 1 revisão Codex (95 mil)

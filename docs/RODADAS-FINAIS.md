@@ -1,4 +1,6 @@
-# Rodadas finais — 4 sessões até 11/12/2026 (pedido do Wanderson em 26/11/2026)
+# Rodadas finais (ENCERRADO em 28/11/2026: tudo foi feito; as sessões agendadas foram excluídas)
+
+## Plano original — 4 sessões até 11/12/2026 (pedido do Wanderson em 26/11/2026)
 
 A V3.3 ficou pronta em 28/11 e foi publicada no mesmo dia. Depois dela, 4 sessões, segundas e quintas, às 10h.
 Os pesos são estimativa de esforço (18 no total).
