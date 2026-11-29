@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { dirname, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { Script } from 'node:vm';
 import { writeManual } from './gerar-manual.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -77,7 +78,8 @@ writeFileSync(DIST + name, html);
 // ---- arquivos para hospedagem (opcional): service worker, manifest e ícones ----
 const sw = read(UI + 'sw.js')
   .replace(/const CACHE = '[^']*';/, `const CACHE = 'calc12c-v${version}-${createHash('sha1').update(html).digest('hex').slice(0, 8)}';`)
-  .replace(/\/\*FILES\*\/[\s\S]*?\]; \/\*FILES-END\*\//, `/*FILES*/ ['./', './${name}', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png']; /*FILES-END*/`);
+  .replace(/\[\/\*FILES\*\/[\s\S]*?\]; \/\*FILES-END\*\//, `/*FILES*/ ['./', './${name}', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png']; /*FILES-END*/`);
+new Script(sw); // um erro de sintaxe aqui só apareceria no aparelho: o app deixaria de funcionar sem internet
 writeFileSync(DIST + 'sw.js', sw);
 const hosted = JSON.parse(read(UI + 'manifest.webmanifest'));
 hosted.icons = hosted.icons.filter((i) => i.type === 'image/png');

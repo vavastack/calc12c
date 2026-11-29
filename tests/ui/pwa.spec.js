@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { Script } from 'node:vm';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -137,4 +139,43 @@ test('arquivo gerado abre por file:// e calcula na 16C (inteiros de 64 bits, sem
   assert.equal(await digits(page), '32766 d');
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+// O que vai para o GitHub Pages (dist/ com o index.html que o workflow cria), servido como lá.
+const PUBLICADO = 'calc12c-v0.1.0.html';
+const NO_AR = { 'index.html': PUBLICADO, [PUBLICADO]: PUBLICADO, 'sw.js': 'sw.js', 'manifest.webmanifest': 'manifest.webmanifest', 'icon-192.png': 'icon-192.png', 'icon-512.png': 'icon-512.png', 'icon-maskable-512.png': 'icon-maskable-512.png' };
+const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png' };
+async function servirPublicado() {
+  const s = createServer((req, res) => {
+    const name = new URL(req.url, 'http://x').pathname.replace(/^\/calc12c\//, '') || 'index.html';
+    if (!Object.hasOwn(NO_AR, name)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': TIPOS[name.split('.').pop()] });
+    res.end(readFileSync(ROOT + 'dist/' + NO_AR[name]));
+  });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  return { url: `http://127.0.0.1:${s.address().port}/calc12c/`, close: () => new Promise((ok) => s.close(ok)) };
+}
+
+test('publicado: dist/sw.js é JavaScript válido', () => {
+  assert.doesNotThrow(() => new Script(readFileSync(ROOT + 'dist/sw.js', 'utf8')));
+});
+
+test('publicado: o service worker instala e o app abre e calcula com a rede desligada', async () => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 740 } });
+  const site = await servirPublicado();
+  try { // mesmo falhando, o servidor fecha: senão o teste fica pendurado
+    const page = await context.newPage();
+    await page.goto(site.url);
+    const pronto = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((ok) => setTimeout(() => ok(false), 10000))]));
+    assert.equal(pronto, true, 'o service worker não instalou');
+    await page.reload(); // agora controlada por ele
+    await context.setOffline(true);
+    await page.reload();
+    await page.waitForSelector('button.key', { timeout: 10000 });
+    for (const id of ['2', 'enter', '3', 'plus']) await page.locator(`button.key[data-id="${id}"]`).click();
+    assert.equal(await page.locator('.digits').innerText(), '5,00');
+  } finally {
+    await context.close();
+    await site.close();
+  }
 });

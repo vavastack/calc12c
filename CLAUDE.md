@@ -1,7 +1,7 @@
 # Calc 12c — leia isto primeiro
 
 Calculadora financeira offline inspirada na HP 12C (HTML único + PWA). Responda **sempre em português**.
-O estado completo do projeto, as decisões e o plano da V3 (perfis de calculadora, ALG já feito) estão em **docs/HANDOFF.md**; o histórico de decisões está em **docs/HISTORICO.md**. Leia os dois antes de qualquer coisa.
+O projeto está **fechado** (V1 a V3.5 publicadas: 12C, 12C Platinum, 16C, Black-Scholes, 10C, 11C e 15C). O estado atual, as decisões e as pendências estão em **docs/HANDOFF.md**; o histórico, em **docs/HISTORICO.md**; os manuais, em **docs/MANUAL-CURTO.md** e **docs/MANUAL.md**. Leia o HANDOFF e o HISTORICO antes de qualquer coisa.
 
 Regras fixas do Wanderson (dono do projeto):
 - Pedir autorização antes de instalar programas ou mexer em configurações do PC.

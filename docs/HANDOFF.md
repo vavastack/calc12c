@@ -1,4 +1,4 @@
-# Calc RPN (Calc 12c) — estado do projeto (atualizado em 29/11/2026) — V3.0 publicada; V3.1 (HP-16C) etapa 4 feita em 26/11; V3.2 (Black-Scholes) feita em 26/11; V3.3 (HP-10C e 11C) publicada em 28/11; V3.4 (HP-15C) publicada em 28/11; V3.5 (manuais) e encerramento publicados em 28/11; acabamento final publicado em 29/11
+# Calc RPN (Calc 12c) — estado do projeto (atualizado em 29/11/2026) — V3.0 publicada; V3.1 (HP-16C) etapa 4 feita em 26/11; V3.2 (Black-Scholes) feita em 26/11; V3.3 (HP-10C e 11C) publicada em 28/11; V3.4 (HP-15C) publicada em 28/11; V3.5 (manuais) e encerramento publicados em 28/11; acabamento final publicado em 29/11; conferência de 29/11 achou e corrigiu o funcionamento sem internet, publicado em 29/11
 
 ## O que é
 Calculadora financeira RPN inspirada na HP 12C, em HTML único, offline, instalável (PWA).
@@ -31,7 +31,7 @@ A programação (V2.1) e os demais itens que a V1 não tinha já existem; os arq
 Build: `node scripts/build.js` junta tudo em um HTML (o empacotador só aceita `import {…} from '…';` em uma linha e `export function/const/class/let`).
 
 ## Testes
-- `npm test` → motor (665 testes). `node --test tests/ui/*.spec.js` → interface com Playwright (153). `npm run test:all` roda os dois (cerca de 1 min 30). Num PC novo: `npm install` e `npx playwright install chromium`.
+- `npm test` → motor (665 testes). `node --test tests/ui/*.spec.js` → interface com Playwright (155). `npm run test:all` roda os dois (cerca de 1 min 30). Num PC novo: `npm install` e `npx playwright install chromium`.
 - Tudo passa na versão atual. `tests/engine/verso.test.js` tem a tabela ESPERADO dos exemplos do verso.
 
 ## Plano da V2 — "12C completa"
@@ -71,7 +71,7 @@ Todas as etapas do plano foram feitas em 28/11, antes do prazo de 11/12: V3.3, V
 **Modo desenvolvedor (settings VERSION 5, campo `dev`):** liga com 7 toques seguidos (até 2 s entre eles) na linha "Versão" em Configurações > Mais; a contagem aparece a partir do 3º toque. Libera: grupo **Cores** (editor de cores; sem o modo desenvolvedor as cores salvas não valem, mas ficam guardadas) e **todos os temas em qualquer modelo** (Gold e Platinum nos dois). Grupo "Desenvolvedor" com botão Desativar; "Redefinir configurações" também desliga. API para testes: `window.calc12c.settings.setDev(bool)`.
 **Escopo da Platinum (fechado):** os limites e comportamentos que variam por modelo ficam no perfil (`profiles.js`, `LIMITS_12C` como padrão): `maxLines` 99 / **400**, `maxFlows` 20 / **30** (CFo + 30 CFj), `regCount` 10 / **20** (R0-R9 + .0-.9 = índices 10 a 19; `STO . d`, `RCL . d`, `STO + . d`; estado pendente `'sto.'`/`'rcl.'`/`'stoop.'`), `undo` (**g − = ←** Backspace e **g ÷ = Undo**, indicador `UNDO` no visor), `clearPrgmKeepsPc` (f CLEAR PRGM em RUN mantém a linha atual; em PRGM apaga e vai a 000 nos dois). Linha do programa e GTO têm 3 dígitos na Platinum (`engine.lineWidth`); no verso os exemplos de programa ganham um zero no GTO (`forPlatinum` em `verso-data.js`). f RPN / f ALG gravam-se como 42 16 / 42 26 e rodam. Estados salvos da Platinum com 10 registradores abrem com 20.
 - **Undo:** só desfaz limpezas (CLx, g ←, f CLEAR REG / Σ / FIN), como o manual diz; `press()` tira um instantâneo (`serialize`) antes da limpeza e `g Undo` o restaura (`_undo`); qualquer outra tecla, exceto f e g sozinhos, apaga a chance (`state.undo`). Não desfaz conta aritmética. Em PRGM, g ← e g Undo são ignoradas (não gravam linha).
-- **A confirmar na Platinum real:** g ← em modo PRGM (aqui ignorada; a máquina pode apagar a linha); o texto de g MEM com mais de 99 linhas (aqui só não quebra); mapa de memória da Platinum (os registradores são independentes das linhas; não há o compartilhamento da clássica). A clássica ganhou R.0-R.9 em 28/11, com a memória dividida com o programa (8 linhas livres; depois cada 7 linhas tomam um registrador, de R.9 para baixo; Error 6 ao usar um tomado). **A confirmar na 12C real dele.**
+- **A confirmar na Platinum real:** g ← em modo PRGM (aqui ignorada; a máquina pode apagar a linha); o texto de g MEM com mais de 99 linhas (aqui só não quebra); mapa de memória da Platinum (os registradores são independentes das linhas; não há o compartilhamento da clássica). A clássica ganhou R.0-R.9 em 28/11, com a memória dividida com o programa (8 linhas livres; depois cada 7 linhas tomam um registrador, de R.9 para baixo; Error 6 ao usar um tomado). Conferido por ele na 12C real em 29/11.
 **ALG (`alg.js` guarda o estado; a lógica está em `engine.js`, métodos `_alg*`):** Só no perfil Platinum: f EEX = ALG, f CHS = RPN (rótulos dourados nas teclas); g STO = "(", g RCL = ")". Visor da Platinum ganhou RPN, ALG e ( ); o selo do topo mostra RPN ou ALG. Na clássica essas teclas não fazem nada. Regras, todas do Apêndice B do manual da Platinum:
 - Contas da esquerda para a direita, **sem hierarquia** (1 + 2 × 3 = 9; 456 − 75 ÷ 18,5 × 68 ÷ 1,9 = 737,07 com 381,00 / 20,59 / 1.400,43 no caminho). Dois operadores seguidos: vale o último.
 - ENTER é "=": com conta pendente calcula e fecha os parênteses; sem conta pendente é o ENTER da pilha (por isso `A ENTER B Δ%` e as funções de datas/títulos funcionam igual ao RPN).
@@ -124,6 +124,7 @@ Testes dele no celular e, na 12C, na HP real (em especial os registradores .0 a 
 Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Gold" / "Platinum" grande e "Calc 12c" pequeno embaixo. Em Configurações o tema da placa do próprio modelo se chama **Padrão** (dourada na clássica, prateada na Platinum) e o outro é **Retro**; no modo desenvolvedor a lista também mostra a placa da outra marca. Lista de modelos: "Calc 12c Gold", "Calc 12c Platinum", "Calc 16c Dev", "Calc 10c", "Calc 11c", "Calc 15c", "Black-Scholes (opções)".
 
 ## Cuidados conhecidos
+- Até 29/11/2026 o `sw.js` publicado tinha erro de sintaxe: o app do site não funcionava sem internet. O build agora valida a sintaxe e `tests/ui/pwa.spec.js` testa o pacote como é publicado.
 - PWA instalado só atualiza depois de fechar por completo e reabrir (uma ou duas vezes).
 - O proxy desta sessão bloqueia push de tags: a tag v0.1.0 existe só local.
 - Promessas de View Transitions precisam de `.catch`.
@@ -151,6 +152,9 @@ Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Go
 - 2026-11-28: o Wanderson autorizou commitar e publicar o encerramento.
 - 2026-11-28: o Wanderson pediu para terminar tudo, cada detalhe, e incluir o acesso ao manual no app.
 - 2026-11-29: o Wanderson autorizou commitar e publicar o acabamento final.
+- 2026-11-29: o Wanderson pediu para adiantar o que desse: fazer as conferências, limpar os agendamentos e deixar para ele só o essencial.
+- 2026-11-29: resultado informado pelo Wanderson para o teste dos registradores .0 a .9: "funciona nas duas". Entendido como: a 12C real e o app se comportaram igual.
+- 2026-11-29: o Wanderson autorizou commitar e publicar a correção do uso sem internet ("Ja deu certo. pode publicar").
 
 ## Elos com outros projetos
 - Métricas de venda da Calc RPN (dono: Calc RPN; consumidor: Escritório MW): contrato de dados a definir (vendas, receita, acessos), versionado. Hoje sem dado de venda.
@@ -159,7 +163,8 @@ Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Go
 - (28/11) A HP-15C Collector's Edition difere da original: 99 registradores e 672 bytes (a original tinha 67 e 448) e matrizes limitadas só pela memória. **Adotado:** seguir a Collector's Edition, que é o manual autorizado. Se preferir a original, mudam os limites de memória e o texto do `g MEM`.
 
 ## Não conferido
-- Acabamento de 28/11: registradores .0 a .9 da 12C clássica não conferidos na HP real; pausa de programa e manual no app só no Chromium de teste; últimas correções revisadas só pelo Codex.
+- Uso sem internet e instalação: conferidos no Chromium de teste depois da correção de 29/11; falta o celular real.
+- Acabamento de 28/11: pausa de programa e manual no app só no Chromium de teste; últimas correções revisadas só pelo Codex.
 - Correções da 16C do encerramento e os manuais: revisados só pelo Codex (sem Opus, para poupar o limite); os últimos ajustes têm teste, sem nova revisão.
 - V3.4 (HP-15C, parte 1) sem aparelho real e sem teste no celular; SOLVE e ∫ conferidos só pelos exemplos do manual.
 - V3.3 sem aparelho real (HP-10C e 11C) e sem teste no celular; conferida pelos exemplos dos manuais e no Chromium de teste.
@@ -169,6 +174,7 @@ Gold e Platinum são as marcas dos modelos. Título em duas linhas nos dois: "Go
 - Testes de tela que falhavam de vez em quando (`glow.spec.js`, `reflex.spec.js`) foram ajustados em 28/11 e passaram em repetições; observar nas próximas rodadas. O do modo desenvolvedor (7 toques) falhou uma vez em 28/11 e passou ao repetir.
 
 ## Registro (últimas 10 entradas)
+- 2026-11-29 | interativo | conferência do site em tela de celular (180 exemplos do verso sem erro); achado o service worker com erro de sintaxe desde a v0.1.0 (sem uso offline no site) e corrigido, com 2 testes; app sem impedimento de instalação no Chromium; 5 agendamentos excluídos; CLAUDE.md atualizado; publicação autorizada | consumo: sem revisor
 - 2026-11-28 | interativo | acabamento: manual no app e em PDF, PSE interrompível, R.0-R.9 na 12C, erro do PSE na 12C e na 16C; revisão Codex (7 de 8 corrigidos); publicado em 29/11 | consumo: 1 revisão Codex (65 mil)
 - 2026-11-28 | interativo | V3.5 manuais, pendências da 16C, testes de tela e encerramento; revisão Codex (todos os achados tratados); publicação autorizada | consumo: 1 revisão Codex (95 mil)
 - 2026-11-28 | interativo | V3.4 parte 2: SOLVE e integral; revisão Codex (8 de 10 corrigidos) e Opus (2 importantes corrigidos); parou uma vez no limite de gastos | consumo: 1 revisão Codex (95 mil), 1 Opus (cerca de 163 mil)
